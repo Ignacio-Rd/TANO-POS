@@ -26,7 +26,7 @@ namespace TPFinalNivel2_RuizDiaz
 
 
 
-        public BtnAgregar(int id_metodo, string metodo_pago, decimal porcentaje)
+        public BtnAgregar(int id_metodo, string metodo_pago, decimal porcentaje, decimal fondo_inicial)
         {
             InitializeComponent();
             Diseno.Estilizador.Aplicar(this);
@@ -34,6 +34,7 @@ namespace TPFinalNivel2_RuizDiaz
             metodopago = metodo_pago;
             txtMetodoDePago.Text = metodo_pago;
             txtPorcentaje.Text = porcentaje.ToString();
+            txtFondoInicial.Text = fondo_inicial.ToString();
 
             btnAgregarMetodo.Text = "Modificar";
             this.Text = "Modificar Metodo";
@@ -54,6 +55,32 @@ namespace TPFinalNivel2_RuizDiaz
                 return;
             }
 
+            // El porcentaje es un recargo: no puede ser negativo.
+            if (!decimal.TryParse(txtPorcentaje.Text, out decimal porcentajeIngresado) || porcentajeIngresado < 0)
+            {
+                MessageBox.Show("El porcentaje debe ser un número igual o mayor a 0.", "Atención",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // Efectivo se busca por nombre en el cierre de caja y en el tablero: no se le puede cambiar el nombre.
+            if (metodopago == MetodoDePagoNegocio.MetodoEfectivo && txtMetodoDePago.Text.Trim() != MetodoDePagoNegocio.MetodoEfectivo)
+            {
+                MessageBox.Show("Al método Efectivo no se le puede cambiar el nombre.", "Atención",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            // El fondo inicial puede quedar vacío (se toma como 0), pero si se escribe tiene que ser un número no negativo.
+            decimal fondoInicial = 0m;
+            if (!string.IsNullOrWhiteSpace(txtFondoInicial.Text) &&
+                (!decimal.TryParse(txtFondoInicial.Text, out fondoInicial) || fondoInicial < 0))
+            {
+                MessageBox.Show("El fondo inicial debe ser un número igual o mayor a 0.", "Atención",
+                                MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
             try
             {
                 if (metodopago != null && id_metodopago > 0)
@@ -62,7 +89,8 @@ namespace TPFinalNivel2_RuizDiaz
                     negocio.modificarMetodoPago(
                         id_metodopago,
                         txtMetodoDePago.Text,
-                        decimal.Parse(txtPorcentaje.Text) );
+                        decimal.Parse(txtPorcentaje.Text),
+                        fondoInicial);
                     MessageBox.Show("✅ Método modificado correctamente.", "Éxito",
                                     MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
@@ -71,6 +99,7 @@ namespace TPFinalNivel2_RuizDiaz
                     Metodo_de_pago metodo = new Metodo_de_pago();
                     metodo.MetodoPago = txtMetodoDePago.Text;
                     metodo.porcentaje = decimal.Parse(txtPorcentaje.Text);
+                    metodo.FondoInicial = fondoInicial;
                     negocio.agregarMetodopago(metodo);
                     MessageBox.Show("✅ Método agregado correctamente.", "Éxito",
                                     MessageBoxButtons.OK, MessageBoxIcon.Information);

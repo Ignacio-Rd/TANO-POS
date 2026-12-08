@@ -95,6 +95,8 @@ namespace TPFinalNivel2_RuizDiaz
                     lbl_precio.Text = 0m.ToString("C");
                     listaArticulos.Clear();
                     DgvRegistradora.DataSource = null;
+                    if (_lblCantidadArticulos != null)
+                        _lblCantidadArticulos.Text = "0";   // el contador solo se refrescaba al agregar o quitar, no al limpiar tras cobrar
                     cbx_metododepago.SelectedIndex = 0;
                     codigo_Producto.Focus();
 
@@ -279,6 +281,15 @@ namespace TPFinalNivel2_RuizDiaz
 
             }
 
+            // Borrar la multiplicación pendiente ("X 3"): Retroceso con el código vacío, o Esc (el segundo Esc sale de la venta).
+            else if ((e.KeyCode == Keys.Back && codigo_Producto.Text.Length == 0 && MultiplicadorPendiente())
+                  || (e.KeyCode == Keys.Escape && MultiplicadorPendiente()))
+            {
+                CancelarMultiplicador();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+
             else if (e.KeyCode == Keys.Escape) // ← AGREGÁ ESTO
             {
                 this.Close();
@@ -450,6 +461,19 @@ namespace TPFinalNivel2_RuizDiaz
             ListaDeudores lista = new ListaDeudores();
             lista.ShowDialog();
             codigo_Producto.Select();
+        }
+
+        private bool MultiplicadorPendiente()
+        {
+            return cantidadA_Agregar > 1 || lblAvisoCantidad.Visible;
+        }
+
+        // Vuelve a cantidad 1 y saca el cartel "X n" del campo de código.
+        private void CancelarMultiplicador()
+        {
+            cantidadA_Agregar = 1;
+            lblAvisoCantidad.Visible = false;
+            codigo_Producto.Focus();
         }
 
         private void codigo_Producto_KeyPress(object sender, KeyPressEventArgs e)

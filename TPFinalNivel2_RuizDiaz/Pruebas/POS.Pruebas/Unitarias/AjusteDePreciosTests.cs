@@ -9,12 +9,12 @@ namespace POS.Pruebas.Unitarias
     [Category("Unitaria")]
     public class AjusteDePreciosTests
     {
-        [TestCase("PORC_COSTOVENTA", "UPDATE Articulos SET PrecioCosto *= (1 + @val/100), Precio *= (1 + @val/100)")]
-        [TestCase("CIFRA_COSTOVENTA", "UPDATE Articulos SET PrecioCosto += @val, Precio += @val")]
-        [TestCase("PORC_VENTA", "UPDATE Articulos SET Precio *= (1 + @val/100)")]
-        [TestCase("CIFRA_VENTA", "UPDATE Articulos SET Precio += @val")]
-        [TestCase("PORC_COSTO", "UPDATE Articulos SET PrecioCosto *= (1 + @val/100)")]
-        [TestCase("CIFRA_COSTO", "UPDATE Articulos SET PrecioCosto += @val")]
+        [TestCase("PORC_COSTOVENTA", "UPDATE Articulos SET PrecioCosto = ROUND(PrecioCosto * (1 + @val/100), 2), Precio = ROUND(Precio * (1 + @val/100), 2)")]
+        [TestCase("CIFRA_COSTOVENTA", "UPDATE Articulos SET PrecioCosto = ROUND(PrecioCosto + @val, 2), Precio = ROUND(Precio + @val, 2)")]
+        [TestCase("PORC_VENTA", "UPDATE Articulos SET Precio = ROUND(Precio * (1 + @val/100), 2)")]
+        [TestCase("CIFRA_VENTA", "UPDATE Articulos SET Precio = ROUND(Precio + @val, 2)")]
+        [TestCase("PORC_COSTO", "UPDATE Articulos SET PrecioCosto = ROUND(PrecioCosto * (1 + @val/100), 2)")]
+        [TestCase("CIFRA_COSTO", "UPDATE Articulos SET PrecioCosto = ROUND(PrecioCosto + @val, 2)")]
         public void SentenciaUpdate_DevuelveElUpdateDeCadaTipo(string tipo, string esperado)
         {
             Assert.That(AjusteDePrecios.SentenciaUpdate(tipo), Is.EqualTo(esperado));

@@ -173,8 +173,8 @@ namespace TPFinalNivel2_RuizDiaz
 
                 // Ya no necesitamos TryParse acá porque ValidarFormulario garantizó que son correctos
                 int cant = int.Parse(Cantidad_Stock_Ingreso.Text);
-                decimal costo = decimal.Parse(PrecioCosto_txt.Text);
-                decimal venta = decimal.Parse(txt_Precio_Venta.Text);
+                decimal costo = Math.Round(decimal.Parse(PrecioCosto_txt.Text), 2, MidpointRounding.AwayFromZero);
+                decimal venta = Math.Round(decimal.Parse(txt_Precio_Venta.Text), 2, MidpointRounding.AwayFromZero);
 
                 negocio.SumarStock(cant, CodigoProdcutotxt.Text, costo, venta);
                 DetalleCompra item = new DetalleCompra();

@@ -21,6 +21,10 @@ namespace Dominio
         public decimal GastosVariosEfectivo { get; set; }  // Gastos varios pagados en efectivo
         public decimal FondoInicialEfectivo { get; set; }
 
+        // Efectivo que debería haber en caja: el fondo con el que se arrancó más el movimiento neto del período.
+        // (TotalGeneralRecaudado sigue sin incluir el fondo: lo recaudado es solo lo que entró por ventas y cobros.)
+        public decimal EfectivoNetoConFondo => FondoInicialEfectivo + EfectivoVentas;
+
 
         // En la clase InformeCaja
         public decimal TotalGeneralRecaudado

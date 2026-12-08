@@ -17,10 +17,70 @@ namespace TPFinalNivel2_RuizDiaz
     {
         private List<Dominio.Articulos> listaArticulos = new List<Dominio.Articulos>();
 
+        private Button _btnVerTodos;
+
         public Form1()
         {
             InitializeComponent();
+            CrearBotonVerTodos();
             Diseno.Estilizador.Aplicar(this);
+        }
+
+        // Botón que aparece al lado del filtro cuando la grilla muestra solo lo que se acaba de modificar.
+        private void CrearBotonVerTodos()
+        {
+            _btnVerTodos = new Button
+            {
+                Name = "BtnVerTodos",
+                Text = "VER TODOS",
+                Visible = false,
+                Size = new Size(120, txtFiltro.Height),
+                Location = new Point(txtFiltro.Right + 12, txtFiltro.Top),
+                TabIndex = 91
+            };
+            _btnVerTodos.Click += (s, e) => MostrarTodos();
+            Controls.Add(_btnVerTodos);
+        }
+
+        private void MostrarTodos()
+        {
+            _btnVerTodos.Visible = false;
+            txtFiltro.Clear();
+            dgvArticulos.DataSource = listaArticulos;
+            ocultarColumnas();
+            dgvArticulos.ClearSelection();
+        }
+
+        // Resumen de lo que se ve de un artículo: si cambia cualquiera de estos datos, el artículo cuenta como modificado.
+        private static string Clave(Dominio.Articulos a)
+        {
+            return string.Join("|", a.codigo, a.Nombre, a.Descripcion, a.Marca != null ? a.Marca.Descripcion : "",
+                a.Categoria != null ? a.Categoria.Descripcion : "", a.Precio, a.PrecioCosto, a.Stock);
+        }
+
+        // Abre una pantalla que modifica artículos y, al volver, la grilla muestra solo los artículos que cambiaron
+        // (en vez de recargar toda la lista). Si no cambió nada, queda la lista completa como siempre.
+        private void AbrirYMostrarModificados(Action abrir)
+        {
+            Dictionary<int, string> antes = listaArticulos.ToDictionary(a => a.Id, Clave);
+
+            abrir();
+            cargar();
+
+            List<Dominio.Articulos> modificados = listaArticulos
+                .Where(a => !antes.ContainsKey(a.Id) || antes[a.Id] != Clave(a))
+                .ToList();
+
+            if (modificados.Count == 0)
+            {
+                _btnVerTodos.Visible = false;
+                return;
+            }
+
+            dgvArticulos.DataSource = modificados;
+            ocultarColumnas();
+            dgvArticulos.ClearSelection();
+            _btnVerTodos.Visible = true;
         }
 
         private void Form1_Load(object sender, EventArgs e)
@@ -62,6 +122,13 @@ namespace TPFinalNivel2_RuizDiaz
             dgvArticulos.Columns["URL"].Visible = false;
             dgvArticulos.Columns["Id"].Visible = false;
             dgvArticulos.Columns["metodoDePago"].Visible = false;
+
+            // Precios siempre con 2 decimales (las búsquedas por marca/rubro los traían con 4).
+            foreach (string columna in new[] { "Precio", "PrecioCosto" })
+            {
+                if (dgvArticulos.Columns.Contains(columna))
+                    dgvArticulos.Columns[columna].DefaultCellStyle.Format = "N2";
+            }
         }
 
         private void cargarImagen(string imagen)
@@ -82,8 +149,7 @@ namespace TPFinalNivel2_RuizDiaz
         private void BtnAgregar_Click(object sender, EventArgs e)
         {
             AltaArticulo alta = new AltaArticulo();
-            alta.ShowDialog();
-            cargar();
+            AbrirYMostrarModificados(() => alta.ShowDialog());
         }
 
         private void BtnModificar_Click(object sender, EventArgs e)
@@ -103,8 +169,7 @@ namespace TPFinalNivel2_RuizDiaz
 
                 AltaArticulo modificar = new AltaArticulo(seleccionado);
 
-                modificar.ShowDialog();
-                cargar();
+                AbrirYMostrarModificados(() => modificar.ShowDialog());
             }
             catch (Exception ex)
             {
@@ -159,6 +224,7 @@ namespace TPFinalNivel2_RuizDiaz
             List<Dominio.Articulos> listafiltrada;
 
             string filtro = txtFiltro.Text;
+            _btnVerTodos.Visible = false;
 
             if (filtro.Length >= 3)
             {
@@ -204,9 +270,8 @@ namespace TPFinalNivel2_RuizDiaz
             // Pasamos el Enum en modo Categoria
             // Usando el nombre del Formulario + el Enum
             Cambiar_Precio_Por_Marca formulario = new Cambiar_Precio_Por_Marca(Cambiar_Precio_Por_Marca.ModoAumento.Categoria);
-            
-            formulario.ShowDialog();
-            cargar();
+
+            AbrirYMostrarModificados(() => formulario.ShowDialog());
         }
 
         private void BtnAumentarMarca_Click(object sender, EventArgs e)
@@ -214,8 +279,7 @@ namespace TPFinalNivel2_RuizDiaz
             // Pasamos el Enum en modo Marca
             // Usando el nombre del Formulario + el Enum
             Cambiar_Precio_Por_Marca formulario = new Cambiar_Precio_Por_Marca(Cambiar_Precio_Por_Marca.ModoAumento.Marca);
-            formulario.ShowDialog();
-            cargar();
+            AbrirYMostrarModificados(() => formulario.ShowDialog());
         }
 
         private bool ArticuloYaAgregado(string codigo)
@@ -261,8 +325,7 @@ namespace TPFinalNivel2_RuizDiaz
         private void BtnAumentarProducto_Click(object sender, EventArgs e)
         {
             Cambiar_Precio_Por_Marca formulario = new Cambiar_Precio_Por_Marca(Cambiar_Precio_Por_Marca.ModoAumento.Producto);
-            formulario.ShowDialog();
-            cargar();
+            AbrirYMostrarModificados(() => formulario.ShowDialog());
         }
     }
 

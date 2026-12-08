@@ -22,7 +22,7 @@ namespace Negocio_
             try
             {
 
-                datos.SetearConsulta("select id_metodo, metodo_pago, porcentaje from metodos_de_pago WHERE metodo_pago <> 'FIADO'");
+                datos.SetearConsulta("select id_metodo, metodo_pago, porcentaje, ISNULL(fondo_inicial, 0) as fondo_inicial from metodos_de_pago WHERE metodo_pago <> 'FIADO'");
                 datos.EjecutarLectura();
 
                 while (datos.Lector.Read())
@@ -31,7 +31,8 @@ namespace Negocio_
                     aux.id = (int)datos.Lector["id_metodo"];
                     aux.MetodoPago = (string)datos.Lector["metodo_pago"];
                     aux.porcentaje = (decimal)datos.Lector["porcentaje"];
-                   
+                    aux.FondoInicial = (decimal)datos.Lector["fondo_inicial"];
+
 
                     lista.Add(aux);
 
@@ -54,16 +55,16 @@ namespace Negocio_
 
         }
 
-        public void modificarMetodoPago(int id_metodo, string metodo_pago, decimal porcentaje)
+        public void modificarMetodoPago(int id_metodo, string metodo_pago, decimal porcentaje, decimal fondo_inicial)
         {
             AccesoDATOS datos = new AccesoDATOS();
 
             try
             {
-                string query = "UPDATE metodos_de_pago SET metodo_pago = @metodo_pago, porcentaje = @porcentaje WHERE id_metodo = @id_metodo";
+                string query = "UPDATE metodos_de_pago SET metodo_pago = @metodo_pago, porcentaje = @porcentaje, fondo_inicial = @fondo_inicial WHERE id_metodo = @id_metodo";
 
                 datos.SetearConsulta(query);
-                /*datos.setearParametro("@fondo_inicial", fondo_inicial);*/
+                datos.setearParametro("@fondo_inicial", fondo_inicial);
                 datos.setearParametro("@porcentaje", porcentaje);
                 datos.setearParametro("@metodo_pago", metodo_pago);
                 datos.setearParametro("@id_metodo", id_metodo);
@@ -86,9 +87,10 @@ namespace Negocio_
 
             try
             {
-                datos.SetearConsulta("INSERT INTO metodos_de_pago (metodo_pago, porcentaje) VALUES (@metodo_pago, @porcentaje)");
+                datos.SetearConsulta("INSERT INTO metodos_de_pago (metodo_pago, porcentaje, fondo_inicial) VALUES (@metodo_pago, @porcentaje, @fondo_inicial)");
                 datos.setearParametro("@metodo_pago", nuevo.MetodoPago);
                 datos.setearParametro("@porcentaje", nuevo.porcentaje);
+                datos.setearParametro("@fondo_inicial", nuevo.FondoInicial);
                 
 
                 datos.EjecutarAccion();
@@ -102,8 +104,14 @@ namespace Negocio_
 
         }
 
+        // Efectivo es el método base de la caja (el cierre, el fondo inicial y el tablero lo buscan por nombre): no se elimina nunca.
+        public const string MetodoEfectivo = "Efectivo";
+
         public void EliminarMetodoPago(int id)
         {
+            if (NombreDelMetodo(id) == MetodoEfectivo)
+                throw new InvalidOperationException("El método de pago Efectivo no se puede eliminar.");
+
             try
             {
                 AccesoDATOS datos = new AccesoDATOS();
@@ -116,6 +124,23 @@ namespace Negocio_
             {
 
                 throw ex;
+            }
+        }
+
+        private string NombreDelMetodo(int id)
+        {
+            AccesoDATOS datos = new AccesoDATOS();
+            try
+            {
+                datos.SetearConsulta("select metodo_pago from metodos_de_pago where id_metodo = @id");
+                datos.setearParametro("@id", id);
+                datos.EjecutarLectura();
+
+                return datos.Lector.Read() ? datos.Lector["metodo_pago"].ToString() : null;
+            }
+            finally
+            {
+                datos.CerrarConexion();
             }
         }
 

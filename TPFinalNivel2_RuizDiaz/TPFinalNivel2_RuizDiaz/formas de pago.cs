@@ -33,6 +33,18 @@ namespace TPFinalNivel2_RuizDiaz
             listametodo = negocio.Listametodo();
             dgv_metodopago.DataSource = listametodo;
             dgv_metodopago.Columns["id"].Visible = false;
+            FormatearFondo();
+        }
+
+        // Muestra el fondo inicial como moneda y con un título legible.
+        private void FormatearFondo()
+        {
+            DataGridViewColumn columna = dgv_metodopago.Columns["FondoInicial"];
+            if (columna == null)
+                return;
+
+            columna.HeaderText = "Fondo inicial";
+            columna.DefaultCellStyle.Format = "C2";
         }
 
         private void btnAgregarMetodopago_Click(object sender, EventArgs e)
@@ -47,6 +59,7 @@ namespace TPFinalNivel2_RuizDiaz
                 listametodo = negocio.Listametodo();
                 dgv_metodopago.DataSource = listametodo;
                 dgv_metodopago.Columns["id"].Visible = false;
+                FormatearFondo();
             }
             catch (Exception ex)
             {
@@ -62,6 +75,18 @@ namespace TPFinalNivel2_RuizDiaz
 
             try
             {
+                if (dgv_metodopago.CurrentRow == null)
+                {
+                    MessageBox.Show("Seleccioná un método de pago primero.");
+                    return;
+                }
+
+                var elegido = (Metodo_de_pago)dgv_metodopago.CurrentRow.DataBoundItem;
+                if (elegido.MetodoPago == MetodoDePagoNegocio.MetodoEfectivo)
+                {
+                    MessageBox.Show("El método Efectivo no se puede eliminar: es la base de la caja.", "No permitido", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    return;
+                }
 
                 DialogResult respuesta = MessageBox.Show("De verdad queres eliminar esta forma de pago?", "eliminando", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
 
@@ -97,7 +122,8 @@ namespace TPFinalNivel2_RuizDiaz
                 BtnAgregar formulario = new BtnAgregar(
                     seleccionado.id,
                     seleccionado.MetodoPago,
-                    seleccionado.porcentaje
+                    seleccionado.porcentaje,
+                    seleccionado.FondoInicial
                 );
 
                 formulario.ShowDialog();

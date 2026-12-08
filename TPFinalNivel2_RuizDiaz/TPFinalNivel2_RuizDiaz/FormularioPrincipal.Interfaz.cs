@@ -574,10 +574,10 @@ namespace TPFinalNivel2_RuizDiaz
                 decimal digital = informe.DesgloseMetodos.Sum(m => m.Total);
 
                 _lblRecaudado.Text = informe.TotalGeneralRecaudado.ToString("C");
-                _lblRecaudadoDetalle.Text = "Neto de pagos a proveedores" + Environment.NewLine + "y gastos varios";
+                _lblRecaudadoDetalle.Text = "Ventas y cobros de hoy, ya sin" + Environment.NewLine + "pagos a proveedores ni gastos";
 
-                _lblEfectivo.Text = informe.EfectivoVentas.ToString("C");
-                _lblEfectivoDetalle.Text = "Fondo inicial: " + informe.FondoInicialEfectivo.ToString("C") + Environment.NewLine + "Ventas y cobros menos salidas";
+                _lblEfectivo.Text = informe.EfectivoNetoConFondo.ToString("C");
+                _lblEfectivoDetalle.Text = "Incluye fondo inicial: " + informe.FondoInicialEfectivo.ToString("C") + Environment.NewLine + "Ventas y cobros menos salidas";
 
                 _lblDigital.Text = digital.ToString("C");
                 _lblDigitalDetalle.Text = informe.DesgloseMetodos.Count == 0
@@ -588,7 +588,7 @@ namespace TPFinalNivel2_RuizDiaz
                 _lblDeudaDetalle.Text = "Fiado hoy: " + informe.VentasFiadasNuevas.ToString("C")
                                         + Environment.NewLine + "Cobrado hoy: " + informe.CobroDeudores.ToString("C");
 
-                _lblEfectivoEncabezado.Text = informe.EfectivoVentas.ToString("C");
+                _lblEfectivoEncabezado.Text = informe.EfectivoNetoConFondo.ToString("C");
                 _ultimoError = null;
             }
             catch (Exception ex)

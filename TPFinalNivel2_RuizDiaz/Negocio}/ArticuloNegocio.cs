@@ -256,9 +256,9 @@ namespace Negocios
 
                 datos.setearParametro("@idMarca", nuevo.Marca.Id);
                 datos.setearParametro("@idCategoria", nuevo.Categoria.Id);
-                datos.setearParametro("@Precio", nuevo.Precio);
+                datos.setearParametro("@Precio", ADosDecimales(nuevo.Precio));
                 datos.setearParametro("@stock", nuevo.Stock);
-                datos.setearParametro("Preciocosto", nuevo.PrecioCosto);
+                datos.setearParametro("Preciocosto", ADosDecimales(nuevo.PrecioCosto));
 
                 datos.EjecutarAccion();
             }
@@ -294,14 +294,20 @@ namespace Negocios
                 datos.setearParametro("@descripcion", modificar.Descripcion);
                 datos.setearParametro("@idmarca", modificar.Marca.Id);
                 datos.setearParametro("@idcategoria", modificar.Categoria.Id);
-                datos.setearParametro("@precio", modificar.Precio);
+                datos.setearParametro("@precio", ADosDecimales(modificar.Precio));
                 datos.setearParametro("@id", modificar.Id);
                 datos.setearParametro("@stock", modificar.Stock);
-                datos.setearParametro("@Preciocosto", modificar.PrecioCosto);
+                datos.setearParametro("@Preciocosto", ADosDecimales(modificar.PrecioCosto));
 
                 datos.EjecutarAccion();
             }
             catch (Exception ex) { throw ex; }
+        }
+
+        // Los precios se guardan siempre con 2 decimales (la columna es money y admitía 4).
+        private static decimal ADosDecimales(decimal valor)
+        {
+            return Math.Round(valor, 2, MidpointRounding.AwayFromZero);
         }
 
         public void ModificarPrecios(string codigo, decimal precioCosto, decimal precioVenta)
@@ -310,8 +316,8 @@ namespace Negocios
             try
             {
                 datos.SetearConsulta("UPDATE ARTICULOS SET PrecioCosto = @precioCosto, Precio = @precioVenta WHERE Codigo = @codigo");
-                datos.setearParametro("@precioCosto", precioCosto);
-                datos.setearParametro("@precioVenta", precioVenta);
+                datos.setearParametro("@precioCosto", ADosDecimales(precioCosto));
+                datos.setearParametro("@precioVenta", ADosDecimales(precioVenta));
                 datos.setearParametro("@codigo", codigo);
                 datos.EjecutarAccion();
             }
@@ -771,8 +777,8 @@ namespace Negocios
             {
                 datos.SetearConsulta("update articulos set stock = stock + @cantidad, PrecioCosto = @preciocosto, Precio = @precioventa where codigo = @codigo");
                 datos.setearParametro("@cantidad", Cantidad);
-                datos.setearParametro("@preciocosto", PrecioCosto);
-                datos.setearParametro("@precioventa", PrecioVenta);
+                datos.setearParametro("@preciocosto", ADosDecimales(PrecioCosto));
+                datos.setearParametro("@precioventa", ADosDecimales(PrecioVenta));
                 datos.setearParametro("@codigo", codigo);
 
                 datos.EjecutarAccion();
