@@ -178,7 +178,7 @@ namespace TPFinalNivel2_RuizDiaz
             // ══════════════════════════════════════════════
             if (_seccionActual == 0)
             {
-                if (Cortar(160)) return;
+                if (Cortar(185)) return;
 
                 g.DrawString("I. DISPONIBILIDAD EN EFECTIVO", fSub, Brushes.DodgerBlue, x, y); y += 30;
                 g.DrawLine(Pens.Gray, x, (int)y, x + anchoUtil, (int)y); y += 10;
@@ -191,11 +191,14 @@ namespace TPFinalNivel2_RuizDiaz
                 g.DrawString($"- {info.PagosAProveedores:C2}", fReg, Brushes.Red, x + anchoUtil - 100, y); y += 25;
 
                 g.DrawString("Salidas (Gastos Varios):", fReg, Brushes.Red, x + 20, y);
-                g.DrawString($"- {info.GastosVariosEfectivo:C2}", fReg, Brushes.Red, x + anchoUtil - 100, y); y += 30;
+                g.DrawString($"- {info.GastosVariosEfectivo:C2}", fReg, Brushes.Red, x + anchoUtil - 100, y); y += 25;
+
+                g.DrawString("Fondo inicial (apertura):", fReg, Brushes.Black, x + 20, y);
+                g.DrawString($"{info.FondoInicialEfectivo:C2}", fReg, Brushes.Black, x + anchoUtil - 100, y); y += 30;
 
                 g.FillRectangle(Brushes.LightGray, x, (int)y, anchoUtil, 30);
                 g.DrawString("TOTAL EFECTIVO NETO EN CAJA:", fSub, Brushes.Black, x + 5, y + 5);
-                g.DrawString($"{info.EfectivoVentas:C2}", fSub, Brushes.Black, x + anchoUtil - 110, y + 5);
+                g.DrawString($"{info.EfectivoNetoConFondo:C2}", fSub, Brushes.Black, x + anchoUtil - 110, y + 5);
                 y += 55;
 
                 _seccionActual = 1;

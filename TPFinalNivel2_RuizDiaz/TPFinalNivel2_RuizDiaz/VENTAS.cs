@@ -29,6 +29,7 @@ namespace TPFinalNivel2_RuizDiaz
             InitializeComponent();
             AgregarBotonVerEliminadas();
             Diseno.Estilizador.Aplicar(this);
+            CrearPanelDesglose();
 
             // Configuración DtpInicio
             DtpHoraInicio.Format = DateTimePickerFormat.Custom;
@@ -151,13 +152,7 @@ namespace TPFinalNivel2_RuizDiaz
 
             DGVVentas_Agrupadas.DataSource = null;
             DGVVentas_Agrupadas.Columns.Clear();
-            label14.Text = "---";      // Efectivo
-            label10.Text = "---";      // Mercado Pago
-            lblCrédito.Text = "---";       // Crédito
-            lblDébito.Text = "---";        // Débito
-            label12.Text = "---";  // Transferencia
-            lblUala.Text = "---";            // Ualá
-            lblFiado.Text = "---";        // Fiado
+            MostrarDesglose(null);
             lblRecaudacionTotal.Text = "---";
 
             OcultarColumnas();
@@ -334,67 +329,96 @@ namespace TPFinalNivel2_RuizDiaz
 
         private void ActualizarInterfaz(List<Ventas> lista)
         {
-            VentaNegocio negocio = new VentaNegocio();
+            // El desglose se arma solo con los métodos que aparezcan en las ventas (cualquier método, nuevo o renombrado).
+            MostrarDesglose(lista);
 
-            // Calcular por cada método de pago
-            decimal totalEfectivo = lista
-                .Where(x => x.metododepago.MetodoPago == "Efectivo")
-                .Sum(x => x.Total);
-
-            decimal totalMercadoPago = lista
-                .Where(x => x.metododepago.MetodoPago == "Mercado Pago")
-                .Sum(x => x.Total);
-
-            decimal totalCredito = lista
-                .Where(x => x.metododepago.MetodoPago == "Crédito")
-                .Sum(x => x.Total);
-
-            decimal totalDebito = lista
-                .Where(x => x.metododepago.MetodoPago == "Débito")
-                .Sum(x => x.Total);
-
-            decimal totalTransferencia = lista
-                .Where(x => x.metododepago.MetodoPago == "Transferencia")
-                .Sum(x => x.Total);
-
-            decimal totalUala = lista
-                .Where(x => x.metododepago.MetodoPago == "Ualá")
-                .Sum(x => x.Total);
-
-            decimal totalFiadoHoy = lista
-                .Where(x => x.metododepago.MetodoPago == "FIADO")
-                .Sum(x => x.Total);
-
+            // Lo realmente cobrado: todo menos el fiado.
             decimal totalRealEntrante = lista
-                .Where(x => x.metododepago.MetodoPago != "FIADO")
+                .Where(x => NombreDeMetodo(x) != MetodoFiado)
                 .Sum(x => x.Total);
-
-            // Actualizar labels
-            // Actualizar labels con color
-            label14.Text = totalEfectivo.ToString("C2");
-            label14.ForeColor = totalEfectivo > 0 ? Color.DarkGreen : Color.DarkRed;
-
-            label10.Text = totalMercadoPago.ToString("C2");
-            label10.ForeColor = totalMercadoPago > 0 ? Color.DarkGreen : Color.DarkRed;
-
-            lblCrédito.Text = totalCredito.ToString("C2");
-            lblCrédito.ForeColor = totalCredito > 0 ? Color.DarkGreen : Color.DarkRed;
-
-            lblDébito.Text = totalDebito.ToString("C2");
-            lblDébito.ForeColor = totalDebito > 0 ? Color.DarkGreen : Color.DarkRed;
-
-            label12.Text = totalTransferencia.ToString("C2");
-            label12.ForeColor = totalTransferencia > 0 ? Color.DarkGreen : Color.DarkRed;
-
-            lblUala.Text = totalUala.ToString("C2");
-            lblUala.ForeColor = totalUala > 0 ? Color.DarkGreen : Color.DarkRed;
-
-            lblFiado.Text = totalFiadoHoy.ToString("C2");
-            lblFiado.ForeColor = totalFiadoHoy > 0 ? Color.DarkGreen : Color.DarkRed;
 
             lblRecaudacionTotal.Text = totalRealEntrante.ToString("C2");
             lblRecaudacionTotal.ForeColor = totalRealEntrante > 0 ? Color.DarkGreen : Color.DarkRed;
+        }
 
+        private const string MetodoFiado = "FIADO";
+
+        // Panel donde se listan los totales por método de pago (ocupa el lugar de las etiquetas fijas de antes).
+        private FlowLayoutPanel _panelDesglose;
+
+        private void CrearPanelDesglose()
+        {
+            _panelDesglose = new FlowLayoutPanel
+            {
+                Name = "PanelDesglose",
+                Location = new Point(26, 11),
+                Size = new Size(320, 425),
+                FlowDirection = FlowDirection.TopDown,
+                WrapContents = false,
+                AutoScroll = true
+            };
+            Controls.Add(_panelDesglose);
+            MostrarDesglose(null);
+        }
+
+        private static string NombreDeMetodo(Ventas venta)
+        {
+            string nombre = venta.metododepago != null ? venta.metododepago.MetodoPago : null;
+            return string.IsNullOrWhiteSpace(nombre) ? "(sin método)" : nombre;
+        }
+
+        // Agrupa las ventas por método de pago y muestra "Nombre =" con su total debajo. El fiado va al final.
+        private void MostrarDesglose(List<Ventas> lista)
+        {
+            if (_panelDesglose == null)
+                return;
+
+            _panelDesglose.SuspendLayout();
+            foreach (Control c in _panelDesglose.Controls.Cast<Control>().ToList())
+            {
+                _panelDesglose.Controls.Remove(c);
+                c.Dispose();
+            }
+
+            Font fuente = new Font("Microsoft Sans Serif", 12F);
+
+            if (lista == null || lista.Count == 0)
+            {
+                string aviso = lista == null
+                    ? "Total por método de pago: elegí una fecha y apretá FILTRAR."
+                    : "Sin ventas en este período.";
+                _panelDesglose.Controls.Add(new Label { AutoSize = true, MaximumSize = new Size(300, 0), Font = fuente, Text = aviso });
+            }
+            else
+            {
+                var porMetodo = lista
+                    .GroupBy(NombreDeMetodo)
+                    .Select(g => new { Metodo = g.Key, Total = g.Sum(x => x.Total) })
+                    .OrderBy(x => x.Metodo == MetodoFiado)
+                    .ThenBy(x => x.Metodo);
+
+                foreach (var m in porMetodo)
+                {
+                    string titulo = m.Metodo == MetodoFiado ? "Fiado" : m.Metodo;
+
+                    _panelDesglose.Controls.Add(new Label
+                    {
+                        AutoSize = true,
+                        Font = fuente,
+                        Text = titulo + " ="
+                    });
+                    _panelDesglose.Controls.Add(new Label
+                    {
+                        AutoSize = true,
+                        Font = fuente,
+                        Margin = new Padding(3, 0, 3, 11),
+                        Text = m.Total.ToString("C2"),
+                        ForeColor = m.Total > 0 ? Color.DarkGreen : Color.DarkRed
+                    });
+                }
+            }
+
+            _panelDesglose.ResumeLayout();
         }
 
         private void BtnFrmFiados_Click(object sender, EventArgs e)

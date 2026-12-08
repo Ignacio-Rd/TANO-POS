@@ -106,6 +106,12 @@ namespace TPFinalNivel2_RuizDiaz
             botones.Controls.Add(BtnImprimir, 1, 0);
             botones.Controls.Add(button1, 2, 0);
 
+            // Las flechas siguen el orden de tabulación: tiene que coincidir con el orden en pantalla (Fiar, Ticket, Finalizar).
+            // Antes era el del diseñador viejo (Finalizar, Ticket, Fiar) y → iba hacia la izquierda y ← hacia la derecha.
+            BtnFiar.TabIndex = 0;
+            BtnImprimir.TabIndex = 1;
+            button1.TabIndex = 2;
+
             // Ayuda de teclado
             var ayuda = new Label
             {
@@ -133,6 +139,9 @@ namespace TPFinalNivel2_RuizDiaz
 
             Controls.Add(cuerpo);
             ResumeLayout(true);
+
+            // El foco inicial sigue en FINALIZAR (como antes, cuando tenía el primer lugar en el orden de tabulación).
+            ActiveControl = button1;
         }
 
         private static Panel Separador(int alto)

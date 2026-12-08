@@ -50,20 +50,6 @@
             this.button1 = new System.Windows.Forms.Button();
             this.RecaudacionTotal = new System.Windows.Forms.Label();
             this.label6 = new System.Windows.Forms.Label();
-            this.Débito = new System.Windows.Forms.Label();
-            this.lblDébito = new System.Windows.Forms.Label();
-            this.label9 = new System.Windows.Forms.Label();
-            this.label10 = new System.Windows.Forms.Label();
-            this.label11 = new System.Windows.Forms.Label();
-            this.label12 = new System.Windows.Forms.Label();
-            this.label13 = new System.Windows.Forms.Label();
-            this.label14 = new System.Windows.Forms.Label();
-            this.Crédito = new System.Windows.Forms.Label();
-            this.lblCrédito = new System.Windows.Forms.Label();
-            this.Ualá = new System.Windows.Forms.Label();
-            this.lblUala = new System.Windows.Forms.Label();
-            this.Fiado = new System.Windows.Forms.Label();
-            this.lblFiado = new System.Windows.Forms.Label();
             ((System.ComponentModel.ISupportInitialize)(this.DgvVentas)).BeginInit();
             this.groupBox1.SuspendLayout();
             this.groupBox2.SuspendLayout();
@@ -295,166 +281,12 @@
             this.label6.TabIndex = 29;
             this.label6.Text = "(DETALLE DE LA VENTA)";
             // 
-            // Débito
-            // 
-            this.Débito.AutoSize = true;
-            this.Débito.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.Débito.Location = new System.Drawing.Point(26, 197);
-            this.Débito.Name = "Débito";
-            this.Débito.Size = new System.Drawing.Size(69, 20);
-            this.Débito.TabIndex = 31;
-            this.Débito.Text = "Débito =";
-            // 
-            // lblDébito
-            // 
-            this.lblDébito.AutoSize = true;
-            this.lblDébito.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblDébito.Location = new System.Drawing.Point(26, 228);
-            this.lblDébito.Name = "lblDébito";
-            this.lblDébito.Size = new System.Drawing.Size(19, 20);
-            this.lblDébito.TabIndex = 30;
-            this.lblDébito.Text = "--";
-            // 
-            // label9
-            // 
-            this.label9.AutoSize = true;
-            this.label9.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label9.Location = new System.Drawing.Point(26, 73);
-            this.label9.Name = "label9";
-            this.label9.Size = new System.Drawing.Size(125, 20);
-            this.label9.TabIndex = 35;
-            this.label9.Text = "Mercado Pago =";
-            // 
-            // label10
-            // 
-            this.label10.AutoSize = true;
-            this.label10.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label10.Location = new System.Drawing.Point(26, 104);
-            this.label10.Name = "label10";
-            this.label10.Size = new System.Drawing.Size(19, 20);
-            this.label10.TabIndex = 34;
-            this.label10.Text = "--";
-            // 
-            // label11
-            // 
-            this.label11.AutoSize = true;
-            this.label11.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label11.Location = new System.Drawing.Point(26, 135);
-            this.label11.Name = "label11";
-            this.label11.Size = new System.Drawing.Size(111, 20);
-            this.label11.TabIndex = 33;
-            this.label11.Text = "Tranferencia =";
-            // 
-            // label12
-            // 
-            this.label12.AutoSize = true;
-            this.label12.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label12.Location = new System.Drawing.Point(26, 166);
-            this.label12.Name = "label12";
-            this.label12.Size = new System.Drawing.Size(19, 20);
-            this.label12.TabIndex = 32;
-            this.label12.Text = "--";
-            // 
-            // label13
-            // 
-            this.label13.AutoSize = true;
-            this.label13.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label13.Location = new System.Drawing.Point(26, 11);
-            this.label13.Name = "label13";
-            this.label13.Size = new System.Drawing.Size(79, 20);
-            this.label13.TabIndex = 37;
-            this.label13.Text = "Efecitvo =";
-            // 
-            // label14
-            // 
-            this.label14.AutoSize = true;
-            this.label14.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.label14.Location = new System.Drawing.Point(26, 42);
-            this.label14.Name = "label14";
-            this.label14.Size = new System.Drawing.Size(19, 20);
-            this.label14.TabIndex = 36;
-            this.label14.Text = "--";
-            // 
-            // Crédito
-            // 
-            this.Crédito.AutoSize = true;
-            this.Crédito.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.Crédito.Location = new System.Drawing.Point(26, 259);
-            this.Crédito.Name = "Crédito";
-            this.Crédito.Size = new System.Drawing.Size(73, 20);
-            this.Crédito.TabIndex = 41;
-            this.Crédito.Text = "Crédito =";
-            // 
-            // lblCrédito
-            // 
-            this.lblCrédito.AutoSize = true;
-            this.lblCrédito.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblCrédito.Location = new System.Drawing.Point(26, 290);
-            this.lblCrédito.Name = "lblCrédito";
-            this.lblCrédito.Size = new System.Drawing.Size(19, 20);
-            this.lblCrédito.TabIndex = 40;
-            this.lblCrédito.Text = "--";
-            // 
-            // Ualá
-            // 
-            this.Ualá.AutoSize = true;
-            this.Ualá.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.Ualá.Location = new System.Drawing.Point(26, 321);
-            this.Ualá.Name = "Ualá";
-            this.Ualá.Size = new System.Drawing.Size(55, 20);
-            this.Ualá.TabIndex = 39;
-            this.Ualá.Text = "Ualá =";
-            // 
-            // lblUala
-            // 
-            this.lblUala.AutoSize = true;
-            this.lblUala.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblUala.Location = new System.Drawing.Point(26, 352);
-            this.lblUala.Name = "lblUala";
-            this.lblUala.Size = new System.Drawing.Size(19, 20);
-            this.lblUala.TabIndex = 38;
-            this.lblUala.Text = "--";
-            // 
-            // Fiado
-            // 
-            this.Fiado.AutoSize = true;
-            this.Fiado.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.Fiado.Location = new System.Drawing.Point(26, 383);
-            this.Fiado.Name = "Fiado";
-            this.Fiado.Size = new System.Drawing.Size(62, 20);
-            this.Fiado.TabIndex = 43;
-            this.Fiado.Text = "Fiado =";
-            // 
-            // lblFiado
-            // 
-            this.lblFiado.AutoSize = true;
-            this.lblFiado.Font = new System.Drawing.Font("Microsoft Sans Serif", 12F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.lblFiado.Location = new System.Drawing.Point(26, 414);
-            this.lblFiado.Name = "lblFiado";
-            this.lblFiado.Size = new System.Drawing.Size(19, 20);
-            this.lblFiado.TabIndex = 42;
-            this.lblFiado.Text = "--";
-            // 
             // Venta_Por_Venta
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(7F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.White;
             this.ClientSize = new System.Drawing.Size(1370, 749);
-            this.Controls.Add(this.Fiado);
-            this.Controls.Add(this.lblFiado);
-            this.Controls.Add(this.Crédito);
-            this.Controls.Add(this.lblCrédito);
-            this.Controls.Add(this.Ualá);
-            this.Controls.Add(this.lblUala);
-            this.Controls.Add(this.label13);
-            this.Controls.Add(this.label14);
-            this.Controls.Add(this.label9);
-            this.Controls.Add(this.label10);
-            this.Controls.Add(this.label11);
-            this.Controls.Add(this.label12);
-            this.Controls.Add(this.Débito);
-            this.Controls.Add(this.lblDébito);
             this.Controls.Add(this.label6);
             this.Controls.Add(this.RecaudacionTotal);
             this.Controls.Add(this.button1);
@@ -507,19 +339,5 @@
         private System.Windows.Forms.Button button1;
         private System.Windows.Forms.Label RecaudacionTotal;
         private System.Windows.Forms.Label label6;
-        private System.Windows.Forms.Label Débito;
-        private System.Windows.Forms.Label lblDébito;
-        private System.Windows.Forms.Label label9;
-        private System.Windows.Forms.Label label10;
-        private System.Windows.Forms.Label label11;
-        private System.Windows.Forms.Label label12;
-        private System.Windows.Forms.Label label13;
-        private System.Windows.Forms.Label label14;
-        private System.Windows.Forms.Label Crédito;
-        private System.Windows.Forms.Label lblCrédito;
-        private System.Windows.Forms.Label Ualá;
-        private System.Windows.Forms.Label lblUala;
-        private System.Windows.Forms.Label Fiado;
-        private System.Windows.Forms.Label lblFiado;
     }
 }

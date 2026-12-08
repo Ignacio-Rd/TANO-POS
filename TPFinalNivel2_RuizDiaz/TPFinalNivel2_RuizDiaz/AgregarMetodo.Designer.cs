@@ -32,8 +32,29 @@
             this.txtMetodoDePago = new System.Windows.Forms.TextBox();
             this.label2 = new System.Windows.Forms.Label();
             this.label1 = new System.Windows.Forms.Label();
+            this.label3 = new System.Windows.Forms.Label();
+            this.txtFondoInicial = new System.Windows.Forms.TextBox();
             this.btnAgregarMetodo = new System.Windows.Forms.Button();
             this.SuspendLayout();
+            //
+            // label3
+            //
+            this.label3.AutoSize = true;
+            this.label3.BackColor = System.Drawing.Color.AliceBlue;
+            this.label3.Font = new System.Drawing.Font("Microsoft Sans Serif", 14.25F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.label3.Location = new System.Drawing.Point(62, 175);
+            this.label3.Name = "label3";
+            this.label3.Size = new System.Drawing.Size(124, 24);
+            this.label3.TabIndex = 8;
+            this.label3.Text = "Fondo inicial";
+            //
+            // txtFondoInicial
+            //
+            this.txtFondoInicial.Location = new System.Drawing.Point(204, 179);
+            this.txtFondoInicial.Name = "txtFondoInicial";
+            this.txtFondoInicial.Size = new System.Drawing.Size(100, 20);
+            this.txtFondoInicial.TabIndex = 7;
+            this.txtFondoInicial.Text = "0";
             // 
             // txtPorcentaje
             // 
@@ -87,6 +108,8 @@
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.ClientSize = new System.Drawing.Size(431, 291);
             this.Controls.Add(this.btnAgregarMetodo);
+            this.Controls.Add(this.txtFondoInicial);
+            this.Controls.Add(this.label3);
             this.Controls.Add(this.txtPorcentaje);
             this.Controls.Add(this.txtMetodoDePago);
             this.Controls.Add(this.label2);
@@ -105,6 +128,8 @@
         private System.Windows.Forms.TextBox txtMetodoDePago;
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.Label label1;
+        private System.Windows.Forms.Label label3;
+        private System.Windows.Forms.TextBox txtFondoInicial;
         private System.Windows.Forms.Button btnAgregarMetodo;
     }
 }

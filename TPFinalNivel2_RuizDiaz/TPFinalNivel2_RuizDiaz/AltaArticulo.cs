@@ -89,8 +89,8 @@ namespace TPFinalNivel2_RuizDiaz
                 articulo.codigo = txtCodigo.Text;
                 articulo.Nombre = txtNombre.Text;
                 articulo.Descripcion = txtDescripcion.Text;
-                articulo.Precio = decimal.Parse(txtPrecio.Text);
-                articulo.PrecioCosto = decimal.Parse(PrecioCostoTxt.Text);
+                articulo.Precio = Math.Round(decimal.Parse(txtPrecio.Text), 2, MidpointRounding.AwayFromZero);
+                articulo.PrecioCosto = Math.Round(decimal.Parse(PrecioCostoTxt.Text), 2, MidpointRounding.AwayFromZero);
                 articulo.Stock = int.Parse(txtStock.Text);
 
                 // --- EL PUNTO CRÍTICO: ASIGNAR LOS OBJETOS DE LOS COMBOS ---
@@ -153,8 +153,8 @@ namespace TPFinalNivel2_RuizDiaz
                     txtCodigo.Text = articulo.codigo;
                     txtNombre.Text = articulo.Nombre;
                     txtDescripcion.Text = articulo.Descripcion;
-                    txtPrecio.Text = articulo.Precio.ToString();
-                    PrecioCostoTxt.Text = articulo.PrecioCosto.ToString();
+                    txtPrecio.Text = articulo.Precio.ToString("0.00");
+                    PrecioCostoTxt.Text = articulo.PrecioCosto.ToString("0.00");
                     txtStock.Text = articulo.Stock.ToString();
 
                     // 3. LA SOLUCIÓN PRO: Forzamos el hilo de ejecución

@@ -76,5 +76,23 @@ namespace POS.Pruebas.Unitarias
 
             Assert.That(conFondo.TotalGeneralRecaudado, Is.EqualTo(sinFondo.TotalGeneralRecaudado));
         }
+
+        [Test]
+        public void CierreDeCaja_ElFondoInicialSiEntraAlEfectivoNeto()
+        {
+            // Se arranca con 10000 en caja y el movimiento del período deja 870 netos.
+            var informe = new InformeCaja { EfectivoVentas = 870m, FondoInicialEfectivo = 10000m };
+
+            Assert.That(informe.EfectivoNetoConFondo, Is.EqualTo(10870m));
+            Assert.That(informe.EfectivoVentas, Is.EqualTo(870m), "El movimiento neto no se altera");
+        }
+
+        [Test]
+        public void CierreDeCaja_SinFondo_EfectivoNetoEsElMovimiento()
+        {
+            var informe = new InformeCaja { EfectivoVentas = 870m };
+
+            Assert.That(informe.EfectivoNetoConFondo, Is.EqualTo(870m));
+        }
     }
 }

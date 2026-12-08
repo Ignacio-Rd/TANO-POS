@@ -14,6 +14,9 @@ namespace Dominio
 
         public decimal porcentaje { get; set;}
 
+        // Plata con la que arranca este método (columna fondo_inicial). Informativo, y el de Efectivo entra al efectivo neto.
+        public decimal FondoInicial { get; set; }
+
 
         public override string ToString()
         {
