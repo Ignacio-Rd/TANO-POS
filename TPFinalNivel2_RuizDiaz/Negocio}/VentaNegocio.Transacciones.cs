@@ -8,10 +8,38 @@ using Negocios;
 
 namespace Negocio_
 {
-    // Ids fijos de la tabla metodos_de_pago que el programa necesita conocer.
+    // Métodos de pago que el programa necesita reconocer. El id NO se supone: se busca en la base por nombre
+    // (como ya hacen las consultas del cierre de caja), así funciona en cualquier base aunque el id de FIADO sea otro.
     public static class IdsMetodoPago
     {
-        public const int Fiado = 11;
+        public const string NombreFiado = "FIADO";
+
+        private static int _fiado;
+
+        // Id del método FIADO, o 0 si todavía no existe en la base (0 no coincide con ningún método real).
+        // Solo se recuerda el valor encontrado: si falta, vuelve a buscarlo la próxima vez.
+        public static int Fiado
+        {
+            get
+            {
+                if (_fiado != 0)
+                    return _fiado;
+
+                using (var conexion = new SqlConnection(ConexionConfig.Cadena))
+                using (var cmd = new SqlCommand(
+                    "SELECT TOP 1 id_metodo FROM metodos_de_pago WHERE metodo_pago = @nombre ORDER BY id_metodo", conexion))
+                {
+                    cmd.Parameters.AddWithValue("@nombre", NombreFiado);
+                    conexion.Open();
+                    object id = cmd.ExecuteScalar();
+                    if (id == null || id == DBNull.Value)
+                        return 0;
+
+                    _fiado = Convert.ToInt32(id);
+                    return _fiado;
+                }
+            }
+        }
     }
 
     public class ResultadoVenta

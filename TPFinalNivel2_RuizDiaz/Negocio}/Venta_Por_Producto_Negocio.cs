@@ -302,7 +302,7 @@ namespace Negocio_
             WHERE A.Codigo = @codigoBarra 
               AND V.Fecha >= @fechainicio 
               AND V.Fecha <= @fechafinal
-              AND M.id_metodo <> 11 ");
+              AND M.metodo_pago <> 'FIADO' ");
 
                 datos.setearParametro("@codigoBarra", IdArticulo);
                 datos.setearParametro("@fechainicio", FechaInicio);
@@ -429,7 +429,7 @@ SELECT
     (SELECT ISNULL(SUM(SubSaldos.SaldoIndividual), 0)
      FROM (
         SELECT 
-            (SELECT ISNULL(SUM(Total), 0) FROM VENTAS WHERE IdCliente = C.Id AND id_metodo = 11) - 
+            (SELECT ISNULL(SUM(Total), 0) FROM VENTAS WHERE IdCliente = C.Id AND id_metodo IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO')) -
             (SELECT ISNULL(SUM(Monto), 0) FROM PAGOS_DEUDORES WHERE IdCliente = C.Id) as SaldoIndividual
         FROM Clientes C 
         WHERE C.Estado = 1
