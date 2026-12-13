@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Data.SqlClient;
 using System.Text;
 using System.Threading.Tasks;
 using Dominio;
@@ -245,69 +246,106 @@ namespace Negocio_
             }
         }
 
-        public void GuardarCompraFinal(int idProveedor, List<DetalleCompra> lista, decimal DineroAProveedor, decimal TotalCompra)
+        // Guarda la compra de mercadería completa: encabezado, detalle, stock (y precios nuevos si el ítem los trae) y el pago al proveedor.
+        // Todo o nada: si algo falla se deshace todo y la base queda como estaba (no quedan compras sin pago ni stock a medias).
+        // idMetodoPago es obligatorio cuando se paga algo, para que el pago se descuente del método correcto en el cierre de caja.
+        public int GuardarCompraFinal(int idProveedor, List<DetalleCompra> lista, decimal DineroAProveedor, decimal TotalCompra, int? idMetodoPago = null)
         {
-            MetodoDePagoNegocio negociometodo = new MetodoDePagoNegocio();
-            
-            AccesoDATOS datos = new AccesoDATOS();
-            ArticuloNegocio artNegocio = new ArticuloNegocio();
-            
+            if (lista == null || lista.Count == 0)
+                throw new ArgumentException("La compra no tiene productos.", nameof(lista));
+            if (lista.Any(i => i == null || string.IsNullOrWhiteSpace(i.IdProducto) || i.Cantidad <= 0))
+                throw new ArgumentException("Hay productos sin código o con cantidad inválida; no se guardó nada.", nameof(lista));
+            if (DineroAProveedor < 0)
+                throw new ArgumentException("El pago al proveedor no puede ser negativo.", nameof(DineroAProveedor));
+            if (DineroAProveedor > 0 && !idMetodoPago.HasValue)
+                throw new ArgumentException("Elegí con qué método se le paga al proveedor.", nameof(idMetodoPago));
 
-
-            try
+            using (var conexion = new SqlConnection(ConexionConfig.Cadena))
             {
+                conexion.Open();
+                SqlTransaction transaccion = conexion.BeginTransaction();
 
-
-
-                // 2. Insertamos la Compra (Cabecera)
-                // Usamos SCOPE_IDENTITY() para saber qué ID de compra se generó
-                // ✅ AFTER - todo en el mismo objeto 'datos', sin EjecutarAccion
-                datos.SetearConsulta("INSERT INTO COMPRAS (IdProveedor, Fecha, TotalCompra) VALUES (@idProv, GETDATE(), @total); SELECT SCOPE_IDENTITY();");
-                datos.setearParametro("@idProv", idProveedor);
-                datos.setearParametro("@total", TotalCompra);
-                int idCompraGenerada = Convert.ToInt32(datos.EjecutarScalar());
-                datos.CerrarConexion();
-
-                
-
-                // 3. Recorremos la lista para el Detalle y el Stock
-                foreach (var item in lista)
+                try
                 {
-                    // A. Insertar en DETALLE_COMPRAS
-                    datos.LimpiarParametros();
-                    
+                    // 1) Encabezado de la compra
+                    int idCompra = Convert.ToInt32(EscalarTx(conexion, transaccion,
+                        "INSERT INTO COMPRAS (IdProveedor, Fecha, TotalCompra) VALUES (@idProv, GETDATE(), @total); " +
+                        "SELECT CAST(SCOPE_IDENTITY() AS int);",
+                        new SqlParameter("@idProv", idProveedor),
+                        new SqlParameter("@total", Math.Round(TotalCompra, 2, MidpointRounding.AwayFromZero))));
 
+                    foreach (DetalleCompra item in lista)
+                    {
+                        string codigo = item.IdProducto.Trim();
 
-                    datos.SetearConsulta("INSERT INTO DETALLE_COMPRAS (IdCompra, IdProducto, Cantidad, PrecioCostoUnitario) VALUES (@idC, @idP, @cant, @precio)");
-                    datos.setearParametro("@idC", idCompraGenerada);
-                    datos.setearParametro("@idP", item.IdProducto); // El código de barras o ID
-                    datos.setearParametro("@cant", item.Cantidad);
-                    datos.setearParametro("@precio", item.PrecioCosto);
-                    datos.EjecutarAccion();
-                    datos.CerrarConexion();
-                    // B. ACTUALIZAR STOCK (Lo que antes hacías en el botón ahora se hace acá)
-                    artNegocio.SumarSoloCantidadStock(item.Cantidad, item.IdProducto.ToString());
+                        // 2) Detalle
+                        EjecutarTx(conexion, transaccion,
+                            "INSERT INTO DETALLE_COMPRAS (IdCompra, IdProducto, Cantidad, PrecioCostoUnitario) VALUES (@idC, @idP, @cant, @precio)",
+                            new SqlParameter("@idC", idCompra),
+                            new SqlParameter("@idP", codigo),
+                            new SqlParameter("@cant", item.Cantidad),
+                            new SqlParameter("@precio", Math.Round(item.PrecioCosto, 2, MidpointRounding.AwayFromZero)));
+
+                        // 3) Stock (y precios, si el ítem los trae). Es el único lugar donde se suma el stock de la compra.
+                        int modificados;
+                        if (item.ActualizaPrecios)
+                        {
+                            modificados = EjecutarTx(conexion, transaccion,
+                                "UPDATE ARTICULOS SET Stock = Stock + @cant, PrecioCosto = @costo, Precio = @venta WHERE Codigo = @codigo",
+                                new SqlParameter("@cant", item.Cantidad),
+                                new SqlParameter("@costo", Math.Round(item.PrecioCosto, 2, MidpointRounding.AwayFromZero)),
+                                new SqlParameter("@venta", Math.Round(item.PrecioVenta, 2, MidpointRounding.AwayFromZero)),
+                                new SqlParameter("@codigo", codigo));
+                        }
+                        else
+                        {
+                            modificados = EjecutarTx(conexion, transaccion,
+                                "UPDATE ARTICULOS SET Stock = Stock + @cant WHERE Codigo = @codigo",
+                                new SqlParameter("@cant", item.Cantidad),
+                                new SqlParameter("@codigo", codigo));
+                        }
+
+                        // Antes, un código inexistente se ignoraba en silencio y la compra quedaba guardada sin sumar stock.
+                        if (modificados != 1)
+                            throw new InvalidOperationException("El artículo con código '" + codigo + "' no existe (o está repetido); no se guardó la compra.");
+                    }
+
+                    // 4) Pago al proveedor, con su método (el cierre de caja lo descuenta de ese método).
+                    //    Se guarda aunque sea 0: la pantalla de proveedores arma el listado de compras a partir de esta tabla.
+                    EjecutarTx(conexion, transaccion,
+                        "INSERT INTO PAGOS_PROVEEDORES (IdProveedor, IdCompra, Monto, Fecha, IdMetodoPago) VALUES (@proveedor, @compra, @monto, GETDATE(), @metodo)",
+                        new SqlParameter("@proveedor", idProveedor),
+                        new SqlParameter("@compra", idCompra),
+                        new SqlParameter("@monto", Math.Round(DineroAProveedor, 2, MidpointRounding.AwayFromZero)),
+                        new SqlParameter("@metodo", (object)idMetodoPago ?? DBNull.Value));
+
+                    transaccion.Commit();
+                    return idCompra;
                 }
-
-                
-
-                datos.LimpiarParametros();
-                datos.SetearConsulta("INSERT INTO PAGOS_PROVEEDORES (IdProveedor, IdCompra, Monto, Fecha) VALUES (@proveedor, @compra, @monto, GETDATE())");
-                datos.setearParametro("@proveedor", idProveedor );
-                datos.setearParametro("@compra", idCompraGenerada);
-                datos.setearParametro("@monto", DineroAProveedor);
-                
-                datos.EjecutarAccion();
-
-
+                catch
+                {
+                    // Si el rollback también falla (conexión cortada), SQL Server deshace la transacción al cerrarse la conexión.
+                    try { transaccion.Rollback(); } catch { }
+                    throw;
+                }
             }
-            catch (Exception ex)
+        }
+
+        private static object EscalarTx(SqlConnection conexion, SqlTransaction transaccion, string sql, params SqlParameter[] parametros)
+        {
+            using (var cmd = new SqlCommand(sql, conexion, transaccion))
             {
-                throw ex;
+                cmd.Parameters.AddRange(parametros);
+                return cmd.ExecuteScalar();
             }
-            finally
+        }
+
+        private static int EjecutarTx(SqlConnection conexion, SqlTransaction transaccion, string sql, params SqlParameter[] parametros)
+        {
+            using (var cmd = new SqlCommand(sql, conexion, transaccion))
             {
-                datos.CerrarConexion();
+                cmd.Parameters.AddRange(parametros);
+                return cmd.ExecuteNonQuery();
             }
         }
 

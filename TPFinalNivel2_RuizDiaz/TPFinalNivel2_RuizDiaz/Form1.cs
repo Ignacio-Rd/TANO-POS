@@ -40,6 +40,40 @@ namespace TPFinalNivel2_RuizDiaz
             };
             _btnVerTodos.Click += (s, e) => MostrarTodos();
             Controls.Add(_btnVerTodos);
+
+            var btnUltimoCambio = new Button
+            {
+                Name = "BtnUltimoCambioPrecios",
+                Text = "ÚLTIMO CAMBIO DE PRECIOS",
+                Size = new Size(230, txtFiltro.Height),
+                Location = new Point(txtFiltro.Right + 12 + 120 + 8, txtFiltro.Top),
+                TabIndex = 92
+            };
+            btnUltimoCambio.Click += (s, e) => VerUltimoCambioDePrecios();
+            Controls.Add(btnUltimoCambio);
+        }
+
+        // Informe del último cambio masivo; desde ahí también se puede deshacer.
+        private void VerUltimoCambioDePrecios()
+        {
+            try
+            {
+                var ultimo = new Negocio_.AjustePreciosNegocio().UltimoAjuste();
+                if (ultimo == null)
+                {
+                    MessageBox.Show("Todavía no se hizo ningún cambio masivo de precios.");
+                    return;
+                }
+                AbrirYMostrarModificados(() =>
+                {
+                    using (var informe = new Auditoria.InformeCambioPreciosForm(ultimo))
+                        informe.ShowDialog(this);
+                });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error: " + ex.Message);
+            }
         }
 
         private void MostrarTodos()

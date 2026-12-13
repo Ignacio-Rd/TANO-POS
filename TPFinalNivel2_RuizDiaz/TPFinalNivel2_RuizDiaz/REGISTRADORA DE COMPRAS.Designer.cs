@@ -93,7 +93,7 @@
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(79, 35);
             this.label1.TabIndex = 2;
-            this.label1.Text = "código";
+            this.label1.Text = "Código";
             // 
             // lbl_precio
             // 
@@ -177,7 +177,7 @@
             this.btnEliminarArticulo.Name = "btnEliminarArticulo";
             this.btnEliminarArticulo.Size = new System.Drawing.Size(318, 49);
             this.btnEliminarArticulo.TabIndex = 9;
-            this.btnEliminarArticulo.Text = "eliminar articulo";
+            this.btnEliminarArticulo.Text = "Quitar artículo";
             this.btnEliminarArticulo.TextAlign = System.Drawing.ContentAlignment.MiddleLeft;
             this.btnEliminarArticulo.UseVisualStyleBackColor = false;
             this.btnEliminarArticulo.Click += new System.EventHandler(this.btnEliminarArticulo_Click);

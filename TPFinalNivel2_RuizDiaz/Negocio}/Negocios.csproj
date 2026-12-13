@@ -68,6 +68,7 @@
     <Compile Include="ImpresionNeogcio.cs" />
     <Compile Include="Impresion\EstadoImpresoraWmi.cs" />
     <Compile Include="Impresion\Impresion.cs" />
+    <Compile Include="AjustePreciosNegocio.cs" />
     <Compile Include="MarcasNegocio.cs" />
     <Compile Include="MetodoDePagoNegocio.cs" />
     <Compile Include="PagoAProveedoresNegocio.cs" />

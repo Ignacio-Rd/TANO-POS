@@ -17,7 +17,7 @@ namespace TPFinalNivel2_RuizDiaz
             ConstruirInterfaz();
         }
 
-        // Teclas rápidas globales de la pantalla principal (F1..F9, Ctrl+P). Se resuelven antes que cualquier control.
+        // Teclas rápidas globales de la pantalla principal (F1..F11, Ctrl+P). Se resuelven antes que cualquier control.
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             Action accion;

@@ -51,7 +51,7 @@
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(70, 22);
             this.label1.TabIndex = 0;
-            this.label1.Text = "código";
+            this.label1.Text = "Código";
             // 
             // label2
             // 
@@ -71,7 +71,7 @@
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(120, 22);
             this.label3.TabIndex = 2;
-            this.label3.Text = "Descripcion";
+            this.label3.Text = "Descripción";
             // 
             // label4
             // 

@@ -44,6 +44,7 @@ $CuentaSistema = Nombre-Windows 'S-1-5-18'
 $Exe = 'Punto De Venta.exe'
 $NombreAcceso = 'TANO POS'
 $ScriptSql = Join-Path $Raiz 'sql\CATALOGO_DB_RECUPERADA.sql'
+$ScriptDatos = Join-Path $Raiz 'sql\datos-cliente.sql'     # opcional: datos del cliente (solo en el pendrive armado para él)
 
 # ------------------------------------------------------------------ utilidades
 
@@ -199,6 +200,23 @@ function Crear-BaseDeDatos {
 
     if ($existia) { Ok 'La base ya existía: se verificó la estructura y NO se tocaron los datos' }
     else { Ok 'Base creada con sus tablas y las formas de pago iniciales' }
+
+    Cargar-DatosCliente
+}
+
+# Si el pendrive trae sql\datos-cliente.sql (datos de la versión anterior), se cargan SOLO cuando la base todavía no tiene
+# artículos. El propio script además carga cada tabla solo si está vacía: nunca pisa ni duplica datos en uso.
+function Cargar-DatosCliente {
+    if (-not (Test-Path $ScriptDatos)) { return }
+    $articulos = [int](Consultar-Escalar 'SELECT COUNT(*) FROM dbo.ARTICULOS' $BaseDeDatos)
+    if ($articulos -gt 0) { Ok "Datos del cliente: se omiten (la base ya tiene $articulos artículos)"; return }
+
+    $sql = [IO.File]::ReadAllText($ScriptDatos, [Text.Encoding]::UTF8)
+    if ($BaseDeDatos -ne 'CATALOGO_DB_RECUPERADA') { $sql = $sql.Replace('CATALOGO_DB_RECUPERADA', $BaseDeDatos) }
+    try { Ejecutar-Sql $sql }
+    catch { Fallar "No se pudieron cargar los datos del cliente (sql\datos-cliente.sql): $($_.Exception.Message)" }
+    $total = [int](Consultar-Escalar 'SELECT COUNT(*) FROM dbo.ARTICULOS' $BaseDeDatos)
+    Ok "Datos del cliente cargados ($total artículos)"
 }
 
 function Configurar-Permisos {
