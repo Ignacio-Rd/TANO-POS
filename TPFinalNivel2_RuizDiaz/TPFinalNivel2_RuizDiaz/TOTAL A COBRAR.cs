@@ -242,11 +242,25 @@ namespace TPFinalNivel2_RuizDiaz
 
         private void btnAbrirFiado_Click(object sender, EventArgs e)
         {
+            // El método FIADO se busca por nombre en la base: si no existe, no se puede fiar y se avisa en vez de fallar a medias.
+            int idFiado;
+            try { idFiado = IdsMetodoPago.Fiado; }
+            catch (Exception ex)
+            {
+                MessageBox.Show("No se pudo consultar el método de pago FIADO: " + ex.Message);
+                return;
+            }
+            if (idFiado == 0)
+            {
+                MessageBox.Show("No existe el método de pago FIADO en la base de datos, por eso no se puede fiar.", "Fiado");
+                return;
+            }
+
             // 1. Evitamos re-entrada deshabilitando el botón inmediatamente
             BtnFiar.Enabled = false;
 
             // 2. Usamos el 'using' para asegurar que el formulario se destruya al cerrar
-            using (FIADO pantallaFiado = new FIADO(totalacum, _subtotalSinRecargo, _listaArticulos, 11, _nombreMetodo, idventagenerada))
+            using (FIADO pantallaFiado = new FIADO(totalacum, _subtotalSinRecargo, _listaArticulos, idFiado, _nombreMetodo, idventagenerada))
             {
                 // Importante: No llamar a ShowDialog directamente en un IF sin guardar el resultado
                 DialogResult respuesta = pantallaFiado.ShowDialog();

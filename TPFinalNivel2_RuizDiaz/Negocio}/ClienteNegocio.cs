@@ -64,10 +64,10 @@ namespace Negocio_
             AccesoDATOS datos = new AccesoDATOS();
             try
             {
-                // La magia está aquí: Suma de Ventas Fiadas (11) MENOS Suma de Pagos
+                // La magia está aquí: Suma de Ventas Fiadas (método FIADO, buscado por nombre) MENOS Suma de Pagos
                 datos.SetearConsulta(@"
-            SELECT 
-                (SELECT ISNULL(SUM(Total), 0) FROM VENTAS WHERE IdCliente = @id AND id_metodo = 11) - 
+            SELECT
+                (SELECT ISNULL(SUM(Total), 0) FROM VENTAS WHERE IdCliente = @id AND id_metodo IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO')) -
                 (SELECT ISNULL(SUM(Monto), 0) FROM PAGOS_DEUDORES WHERE IdCliente = @id) 
             AS SaldoReal");
 
@@ -180,7 +180,7 @@ namespace Negocio_
             try
             {
                 // Traemos la fecha y el monto de las ventas fiadas
-                datos.SetearConsulta("SELECT Fecha, Total FROM VENTAS WHERE IdCliente = @id AND id_metodo = 11 ORDER BY Fecha DESC");
+                datos.SetearConsulta("SELECT Fecha, Total FROM VENTAS WHERE IdCliente = @id AND id_metodo IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO') ORDER BY Fecha DESC");
                 datos.setearParametro("@id", idCliente);
                 datos.EjecutarLectura();
 

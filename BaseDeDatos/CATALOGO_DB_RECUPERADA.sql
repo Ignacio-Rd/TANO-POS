@@ -4,7 +4,7 @@
 --
 -- Crea la base vacia con todas las tablas que usa el programa.
 -- Basado en SCRIPT.sql (esquema del 3/4/2026) + lo que el codigo
--- agrego despues (DETALLE_COMPRAS_FIADO, metodo FIADO = 11).
+-- agrego despues (DETALLE_COMPRAS_FIADO, metodo FIADO).
 -- Los metodos de pago son los reales de TANO_SCRIPT.sql.
 --
 -- Se puede ejecutar mas de una vez: lo que ya existe no se toca.
@@ -56,8 +56,8 @@ GO
 
 -----------------------------------------------------------------
 -- 2. METODOS DE PAGO
--- IMPORTANTE: el programa tiene fijo que FIADO es id_metodo = 11
--- y busca los metodos por nombre 'Efectivo' y 'FIADO' (exactos).
+-- IMPORTANTE: el programa busca los metodos por nombre ('Efectivo' y 'FIADO', exactos)
+-- y NO depende del id: FIADO puede tener cualquier id_metodo. No lo renombres ni lo borres.
 -----------------------------------------------------------------
 
 IF OBJECT_ID('dbo.metodos_de_pago', 'U') IS NULL
