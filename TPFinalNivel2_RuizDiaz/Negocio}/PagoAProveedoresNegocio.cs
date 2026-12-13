@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using Dominio;
 using Negocios;
 using Negocio_;
-using System.Windows.Forms;
 
 namespace Negocio_
 {
@@ -326,11 +325,6 @@ WHERE CONVERT(DATE, D.Fecha) = @fecha");
 
                
 
-                return detalleCompras;
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error: " + ex.Message);
                 return detalleCompras;
             }
             finally { datos.CerrarConexion(); }
