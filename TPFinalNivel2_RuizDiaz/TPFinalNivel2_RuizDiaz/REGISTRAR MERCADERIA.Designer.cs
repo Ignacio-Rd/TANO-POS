@@ -1,6 +1,6 @@
 ﻿namespace TPFinalNivel2_RuizDiaz
 {
-    partial class PAGAR_A_PROVEEDOR
+    partial class RegistrarMercaderia
     {
         /// <summary>
         /// Required designer variable.
@@ -91,7 +91,7 @@
             this.label1.TabIndex = 15;
             this.label1.Text = "PROVEEDOR:";
             // 
-            // PAGAR_A_PROVEEDOR
+            // RegistrarMercaderia
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
@@ -100,9 +100,9 @@
             this.Controls.Add(this.btnAgregarProveedor);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
-            this.Name = "PAGAR_A_PROVEEDOR";
-            this.Text = "PAGAR_A_PROVEEDOR";
-            this.Load += new System.EventHandler(this.PAGAR_A_PROVEEDOR_Load);
+            this.Name = "RegistrarMercaderia";
+            this.Text = "Ingreso de mercadería";
+            this.Load += new System.EventHandler(this.RegistrarMercaderia_Load);
             this.groupBox1.ResumeLayout(false);
             this.groupBox1.PerformLayout();
             this.ResumeLayout(false);

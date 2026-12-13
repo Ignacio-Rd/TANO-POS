@@ -14,12 +14,12 @@ using TPFinalNivel2_RuizDiaz.Infraestructura;
 
 namespace TPFinalNivel2_RuizDiaz
 {
-    public partial class BtnAgregar : Form
+    public partial class AgregarMetodo : Form
     {
         int id_metodopago = 0;
         string metodopago = null;
 
-        public BtnAgregar()
+        public AgregarMetodo()
         {
             InitializeComponent();
             Diseno.Estilizador.Aplicar(this);
@@ -27,7 +27,7 @@ namespace TPFinalNivel2_RuizDiaz
 
 
 
-        public BtnAgregar(int id_metodo, string metodo_pago, decimal porcentaje, decimal fondo_inicial)
+        public AgregarMetodo(int id_metodo, string metodo_pago, decimal porcentaje, decimal fondo_inicial)
         {
             InitializeComponent();
             Diseno.Estilizador.Aplicar(this);
@@ -38,7 +38,7 @@ namespace TPFinalNivel2_RuizDiaz
             txtFondoInicial.Text = fondo_inicial.ToString();
 
             btnAgregarMetodo.Text = "Modificar";
-            this.Text = "Modificar Metodo";
+            this.Text = "Modificar método de pago";
             
         }
 
@@ -107,6 +107,11 @@ namespace TPFinalNivel2_RuizDiaz
                 }
 
                 this.Close(); // ← cierra el formulario al terminar
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Nombre repetido o vacío: es un dato a corregir, no un fallo del sistema.
+                MessageBox.Show(ex.Message, "Atención", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (Exception ex)
             {

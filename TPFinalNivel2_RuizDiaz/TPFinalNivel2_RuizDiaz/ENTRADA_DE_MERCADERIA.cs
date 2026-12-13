@@ -247,7 +247,8 @@ namespace TPFinalNivel2_RuizDiaz
 
         private void btnCancelar_Click(object sender, EventArgs e)
         {
-            DialogResult respuesta = MessageBox.Show("¿Está seguro que desea cancelar el ingreso y limpiar los campos?", "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            // Solo vacía el producto que se está cargando: la lista de compra no se toca. Para descartar todo el ingreso se cierra la ventana.
+            DialogResult respuesta = MessageBox.Show("¿Limpiar los campos del producto que está cargando?" + Environment.NewLine + "La lista de compra no se modifica.", "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
 
             if (respuesta == DialogResult.Yes)
             {
@@ -501,28 +502,6 @@ namespace TPFinalNivel2_RuizDiaz
 
                 // Opcional: Si querés que el foco vuelva a la cantidad para seguir cargando
                 Cantidad_Stock_Ingreso.Focus();
-            }
-        }
-
-        private void button2_Click(object sender, EventArgs e)
-        {
-            DialogResult respuesta = MessageBox.Show("¿Está seguro que desea cancelar el ingreso y limpiar los campos?", "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-
-            if (respuesta == DialogResult.Yes)
-            {
-
-                LimpiarFormulario();
-            }
-        }
-
-        private void button3_Click(object sender, EventArgs e)
-        {
-            DialogResult respuesta = MessageBox.Show("¿Está seguro que desea cancelar el ingreso y limpiar los campos?", "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
-
-            if (respuesta == DialogResult.Yes)
-            {
-
-                LimpiarFormulario();
             }
         }
 

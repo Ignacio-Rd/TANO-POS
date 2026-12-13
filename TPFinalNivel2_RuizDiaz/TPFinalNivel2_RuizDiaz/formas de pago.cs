@@ -50,7 +50,7 @@ namespace TPFinalNivel2_RuizDiaz
         private void btnAgregarMetodopago_Click(object sender, EventArgs e)
         {
             MetodoDePagoNegocio negocio = new MetodoDePagoNegocio();
-            BtnAgregar formulario = new BtnAgregar();
+            AgregarMetodo formulario = new AgregarMetodo();
 
             try {
 
@@ -61,9 +61,9 @@ namespace TPFinalNivel2_RuizDiaz
                 dgv_metodopago.Columns["id"].Visible = false;
                 FormatearFondo();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
                
             }
         }
@@ -119,7 +119,7 @@ namespace TPFinalNivel2_RuizDiaz
             {
                 Metodo_de_pago seleccionado = (Metodo_de_pago)dgv_metodopago.CurrentRow.DataBoundItem;
 
-                BtnAgregar formulario = new BtnAgregar(
+                AgregarMetodo formulario = new AgregarMetodo(
                     seleccionado.id,
                     seleccionado.MetodoPago,
                     seleccionado.porcentaje,
@@ -136,9 +136,9 @@ namespace TPFinalNivel2_RuizDiaz
 
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
 
             }
         }

@@ -158,10 +158,8 @@ namespace TPFinalNivel2_RuizDiaz
                     PrecioCostoTxt.Text = articulo.PrecioCosto.ToString("0.00");
                     txtStock.Text = articulo.Stock.ToString();
 
-                    // 3. LA SOLUCIÓN PRO: Forzamos el hilo de ejecución
-                    // Esto permite que el DataSource se "asiente" antes de elegir el valor
-                    Application.DoEvents();
-
+                    // 3. Los combos ya están enlazados (ValueMember/DisplayMember se fijaron antes del DataSource), así que se puede
+                    // elegir el valor enseguida: no hace falta procesar mensajes pendientes con Application.DoEvents().
                     if (articulo.Categoria != null)
                         cbxCategoria.SelectedValue = articulo.Categoria.Id;
 

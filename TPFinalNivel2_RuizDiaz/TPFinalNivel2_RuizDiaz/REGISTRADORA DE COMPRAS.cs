@@ -78,6 +78,10 @@ namespace TPFinalNivel2_RuizDiaz
             // Usamos una variable local 'totalFinal' para no sobreescribir 'total_acumulado' aún
             decimal totalFinal = negocio.Elegir_metodopago(total_acumulado, metodo);
 
+            // Aviso (no bloquea): si falta stock, el cajero decide con la información a la vista antes de cobrar.
+            if (!ConfirmarVentaSinStockSuficiente())
+                return;
+
             try
             {
                 // 3. Apertura del formulario de cobro
@@ -116,6 +120,39 @@ namespace TPFinalNivel2_RuizDiaz
 
 
 
+        // Devuelve true si se puede seguir cobrando: hay stock para todo, o el cajero eligió cobrar igual.
+        private bool ConfirmarVentaSinStockSuficiente()
+        {
+            List<StockFaltante> faltantes;
+            try
+            {
+                faltantes = new VentaNegocio().ControlarStock(listaArticulos);
+            }
+            catch (Exception ex)
+            {
+                // Si no se pudo consultar el stock no se frena la venta: el aviso es una ayuda, no una condición.
+                RegistroErrores.Registrar(ex, "Control de stock antes de cobrar");
+                return true;
+            }
+
+            if (faltantes.Count == 0)
+                return true;
+
+            var texto = new System.Text.StringBuilder();
+            texto.AppendLine("No hay stock suficiente para esta venta:");
+            texto.AppendLine();
+            foreach (StockFaltante f in faltantes)
+                texto.AppendLine("  • " + f.Nombre + "  (" + f.Codigo + "): querés vender " + f.Pedido + " y hay " + f.Disponible);
+            texto.AppendLine();
+            texto.AppendLine("Si cobrás igual, la venta se registra pero el stock de estos productos NO se descuenta.");
+            texto.AppendLine("Revisá la cantidad cargada o actualizá el stock.");
+            texto.AppendLine();
+            texto.Append("¿Cobrar igual?");
+
+            return MessageBox.Show(texto.ToString(), "Stock insuficiente", MessageBoxButtons.YesNo,
+                                   MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+        }
+
         private bool Procesando_Codigo = false;
 
         private void codigo_Producto_KeyDown(object sender, KeyEventArgs e)
@@ -131,24 +168,6 @@ namespace TPFinalNivel2_RuizDiaz
                     e.Handled = true;
                     return; // Salimos para evitar procesar el resto
                 }
-
-                // --- LÓGICA DE DETECCIÓN DE MULTIPLICADOR (*) ---
-                /* if (entrada.EndsWith("*"))
-                 {
-                     // Intentamos extraer el número antes del asterisco
-                     string parteNumerica = entrada.Substring(0, entrada.Length - 1);
-
-                     if (int.TryParse(parteNumerica, out int nuevaCantidad) && nuevaCantidad > 0)
-                     {
-                         cantidadA_Agregar = nuevaCantidad;
-                         lblAvisoCantidad.Text = $"X {cantidadA_Agregar}";
-                         lblAvisoCantidad.Visible = true;
-
-                         codigo_Producto.Clear();
-                         e.Handled = true;
-                         return; // Importante: Detenemos aquí, no buscamos producto
-                     }
-                 }*/
 
                 // --- PROCESAMIENTO NORMAL DE PRODUCTO ---
                 try

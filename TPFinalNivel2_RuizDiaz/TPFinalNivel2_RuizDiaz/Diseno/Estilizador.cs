@@ -287,11 +287,7 @@ namespace TPFinalNivel2_RuizDiaz.Diseno
                 }
 
                 if (boton.Focused && boton.Enabled)
-                {
-                    using (GraphicsPath anillo = Tema.RectanguloRedondeado(new RectangleF(1f, 1f, boton.Width - 3f, boton.Height - 3f), 7))
-                    using (var pluma = new Pen(Tema.Hex("#93C5FD"), 2.5f))
-                        g.DrawPath(pluma, anillo);
-                }
+                    Tema.DibujarAnilloDeFoco(g, boton.Width, boton.Height, 7);
             }
         }
     }

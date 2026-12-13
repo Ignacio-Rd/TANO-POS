@@ -407,7 +407,7 @@
       <Project>{e70522af-135a-40c1-be01-a1477728a9ea}</Project>
       <Name>Dominio</Name>
     </ProjectReference>
-    <ProjectReference Include="..\Negocio}\Negocios.csproj">
+    <ProjectReference Include="..\Negocio\Negocios.csproj">
       <Project>{fe4ca455-1f4e-4bd9-98ce-49c7e3915603}</Project>
       <Name>Negocios</Name>
     </ProjectReference>

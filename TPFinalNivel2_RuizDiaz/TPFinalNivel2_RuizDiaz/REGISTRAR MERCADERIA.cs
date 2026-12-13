@@ -13,9 +13,9 @@ using Dominio;
 
 namespace TPFinalNivel2_RuizDiaz
 {
-    public partial class PAGAR_A_PROVEEDOR : Form
+    public partial class RegistrarMercaderia : Form
     {
-        public PAGAR_A_PROVEEDOR()
+        public RegistrarMercaderia()
         {
             InitializeComponent();
             Diseno.Estilizador.Aplicar(this);
@@ -70,7 +70,7 @@ namespace TPFinalNivel2_RuizDiaz
             cbxProveedores.ValueMember = "Id";
         }
 
-        private void PAGAR_A_PROVEEDOR_Load(object sender, EventArgs e)
+        private void RegistrarMercaderia_Load(object sender, EventArgs e)
         {
             cargar();
             

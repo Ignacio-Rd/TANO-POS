@@ -233,13 +233,6 @@ namespace TPFinalNivel2_RuizDiaz
      
 
 
-        /*/ private void btnFinalizar_Click(object sender, EventArgs e)
-         {
-             // Al asignar OK, el Formulario Principal limpiará la lista de productos
-             this.DialogResult = DialogResult.OK;
-             this.Close();
-         }*/
-
         private void btnAbrirFiado_Click(object sender, EventArgs e)
         {
             // El método FIADO se busca por nombre en la base: si no existe, no se puede fiar y se avisa en vez de fallar a medias.
@@ -273,109 +266,9 @@ namespace TPFinalNivel2_RuizDiaz
                 else
                 {
                     // Si el usuario canceló el fiado, volvemos a habilitar el botón
-                    // y limpiamos cualquier mensaje de teclado pendiente
                     BtnFiar.Enabled = true;
-                    Application.DoEvents(); // <--- Esto limpia la cola de mensajes de Windows
                 }
             }
-        }
-
-       /* private bool ValidarPago()
-        {
-            errorProvider1.Clear();
-
-            // Usamos tu método ValidarDecimal que está muy bueno
-            if (!ValidarDecimal(textBox1.Text, out decimal monto) || monto < 0)
-            {
-                errorProvider1.SetError(textBox1, "Ingrese un monto de pago válido.");
-                return false;
-            }
-            return true;
-        }*/
-
-     /*   private void textBox1_KeyDown(object sender, KeyEventArgs e)
-        {
-
-            if (e.KeyCode == Keys.Enter)
-            {
-                // 1. Validamos. Si devuelve false, salimos con 'return' para no romper nada.
-                if (!ValidarPago()) return;
-
-                // 2. Si llegamos acá, es porque el número es seguro.
-                decimal pagoCliente = decimal.Parse(textBox1.Text);
-
-                // 3. LA CUENTA: Pago - Total (Si me da 1000 y sale 800, el vuelto es 200)
-                decimal vuelto = pagoCliente - totalacum;
-
-                // 4. Mostrar resultado
-                lblVuelto.Text = vuelto.ToString("C2");
-
-                // Opcional: Color de alerta si paga de menos
-                lblVuelto.ForeColor = vuelto < 0 ? Color.Red : Color.DarkGreen;
-
-                e.SuppressKeyPress = true; // Quita el sonido "Plin"
-
-                button1.Focus();
-
-            }
-
-        }*/
-
-    /*    private bool Campos_Validos()
-        {
-            bool esValido = true;
-            errorProvider1.Clear();
-
-            // 1. Seguridad en Cantidad (Enteros)
-            if (!int.TryParse(textBox1.Text, out int cant) || cant <= 0)
-            {
-                errorProvider1.SetError(textBox1, "La cantidad debe ser un número entero mayor a cero.");
-                esValido = false;
-            }
-
-            // 2. Seguridad en Precios (Usando el método del punto 1)
-            if (!ValidarDecimal(textBox1.Text, out decimal costo) || costo <= 0)
-            {
-                errorProvider1.SetError(textBox1, "Precio de costo inválido (use punto o coma para decimales).");
-                esValido = false;
-            }
-
-            if (!ValidarDecimal(textBox1.Text, out decimal venta) || venta <= 0)
-            {
-                errorProvider1.SetError(textBox1, "Precio de venta inválido.");
-                esValido = false;
-            }
-
-            return esValido;
-        }*/
-
-       /* private bool Campos_Valido_Cantidad()
-        {
-            bool esValido = true;
-
-            // 1. Limpiar errores anteriores
-            errorProvider1.Clear();
-
-            // 2. Validar Cantidad
-            if (!int.TryParse(textBox1.Text, out int cant) || cant <= 0)
-            {
-                errorProvider1.SetError(textBox1, "Ingrese una cantidad válida mayor a cero.");
-                esValido = false;
-            }
-
-            return esValido;
-
-
-
-        }*/
-
-        private bool ValidarDecimal(string texto, out decimal resultado)
-        {
-            // Permite tanto punto como coma, convirtiéndolo a un formato estándar
-            return decimal.TryParse(texto.Replace(',', '.'),
-                                    NumberStyles.Any,
-                                    CultureInfo.InvariantCulture,
-                                    out resultado);
         }
 
         private void TOTAL_A_COBRAR_KeyDown(object sender, KeyEventArgs e)

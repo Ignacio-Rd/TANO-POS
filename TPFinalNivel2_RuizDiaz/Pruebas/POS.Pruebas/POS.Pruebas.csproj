@@ -18,7 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Dominio\Dominio.csproj" />
-    <ProjectReference Include="..\..\Negocio}\Negocios.csproj" />
+    <ProjectReference Include="..\..\Negocio\Negocios.csproj" />
     <ProjectReference Include="..\..\TPFinalNivel2_RuizDiaz\TPFinalNivel2_RuizDiaz.csproj" />
   </ItemGroup>
 

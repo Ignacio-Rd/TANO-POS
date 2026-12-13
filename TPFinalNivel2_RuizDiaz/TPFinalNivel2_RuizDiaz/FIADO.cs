@@ -26,19 +26,49 @@ namespace TPFinalNivel2_RuizDiaz
         TICKET _ticketParaImprimir;
         int ID;
 
+        // Lo que el cliente se lleva, agrupado por producto, y cuántas unidades de cada uno quedan fiadas.
+        // El resto se paga en el momento (ej.: se lleva una gaseosa y unas papas, paga la gaseosa y fía las papas).
+        private class LineaLlevada
+        {
+            public int IdArticulo;
+            public string Producto;
+            public int Cantidad;
+            public decimal Precio;
+        }
+
+        private List<LineaLlevada> _lineas = new List<LineaLlevada>();
+        private int[] _aFiar = new int[0];
+
         public FIADO(decimal montoTotal, decimal subtotal, List<Articulos> lista, int idMetodo, string nombreMetodo, int idventa)
         {
             InitializeComponent();
             Diseno.Estilizador.Aplicar(this);
             this.montoActualCompra = montoTotal;
-            // Cargamos el monto de la compra actual en el TextBox para que ya aparezca
-            txtSumaDeuda.Text = montoActualCompra.ToString("0.00");
             _listaArticulos = lista;
             _nombreMetodo = nombreMetodo;
             _subtotalSinRecargo = subtotal;
             totalacum = montoTotal;
             metodopago = idMetodo;
             ID = idventa;
+
+            _lineas = (lista ?? new List<Articulos>())
+                .Where(a => a != null)
+                .GroupBy(a => a.Id)
+                .Select(g => new LineaLlevada
+                {
+                    IdArticulo = g.Key,
+                    Producto = g.First().Nombre,
+                    Cantidad = g.Count(),
+                    Precio = g.First().Precio
+                })
+                .ToList();
+            _aFiar = _lineas.Select(l => l.Cantidad).ToArray();   // por defecto se fía todo, como siempre
+
+            ConfigurarGrilla();
+
+            // Cargamos el monto de la compra actual en el TextBox para que ya aparezca
+            txtSumaDeuda.Text = montoActualCompra.ToString("0.00");
+            ActualizarResumenDeCompra();
         }
 
         private void FIADO_Load(object sender, EventArgs e)
@@ -48,7 +78,130 @@ namespace TPFinalNivel2_RuizDiaz
             txtSumaDeuda.Text = montoActualCompra.ToString("0.00");
             lblEstadoDeuda.Text = "----";
             lblDeuda.Text = "----";
+            CargarMetodosDePagoInmediato();
+            ActualizarResumenDeCompra();
+        }
 
+        // Con qué puede pagar el cliente lo que no se fía (todos los métodos menos FIADO; arranca en Efectivo).
+        private void CargarMetodosDePagoInmediato()
+        {
+            try
+            {
+                List<Metodo_de_pago> metodos = new MetodoDePagoNegocio().Listametodo()
+                    .Where(m => !string.Equals(m.MetodoPago, IdsMetodoPago.NombreFiado, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+
+                cboPagaCon.DisplayMember = "MetodoPago";
+                cboPagaCon.ValueMember = "id";
+                cboPagaCon.DataSource = metodos;
+
+                int efectivo = metodos.FindIndex(m => string.Equals(m.MetodoPago, MetodoDePagoNegocio.MetodoEfectivo, StringComparison.OrdinalIgnoreCase));
+                cboPagaCon.SelectedIndex = efectivo >= 0 ? efectivo : (metodos.Count > 0 ? 0 : -1);
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Registrar(ex, "Error al cargar los métodos de pago del fiado");
+                MessageBox.Show("No se pudieron cargar los métodos de pago: " + ex.Message);
+            }
+        }
+
+        // ¿Queda algo de lo que se lleva que NO se fía (o sea, que se paga ahora)?
+        private bool HayUnidadesSinFiar()
+        {
+            return _lineas.Where((l, i) => _aFiar[i] < l.Cantidad).Any();
+        }
+
+        private void ConfigurarGrilla()
+        {
+            dgvSeLleva.Columns.Clear();
+
+            var producto = new DataGridViewTextBoxColumn { Name = "colProducto", HeaderText = "PRODUCTO", ReadOnly = true, AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, SortMode = DataGridViewColumnSortMode.NotSortable };
+            var lleva = new DataGridViewTextBoxColumn { Name = "colLleva", HeaderText = "SE LLEVA", ReadOnly = true, Width = 80, SortMode = DataGridViewColumnSortMode.NotSortable };
+            var precio = new DataGridViewTextBoxColumn { Name = "colPrecio", HeaderText = "PRECIO", ReadOnly = true, Width = 80, SortMode = DataGridViewColumnSortMode.NotSortable };
+            var aFiar = new DataGridViewTextBoxColumn { Name = "colAFiar", HeaderText = "A FIAR", ReadOnly = false, Width = 70, SortMode = DataGridViewColumnSortMode.NotSortable };
+            var fiado = new DataGridViewTextBoxColumn { Name = "colFiado", HeaderText = "FIADO", ReadOnly = true, Width = 90, SortMode = DataGridViewColumnSortMode.NotSortable };
+
+            lleva.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            aFiar.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            aFiar.DefaultCellStyle.Font = new Font(dgvSeLleva.DefaultCellStyle.Font, FontStyle.Bold);
+            precio.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            precio.DefaultCellStyle.Format = "N2";
+            fiado.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            fiado.DefaultCellStyle.Format = "N2";
+
+            dgvSeLleva.Columns.AddRange(producto, lleva, precio, aFiar, fiado);
+
+            for (int i = 0; i < _lineas.Count; i++)
+            {
+                LineaLlevada l = _lineas[i];
+                dgvSeLleva.Rows.Add(l.Producto, l.Cantidad, l.Precio, _aFiar[i], l.Precio * _aFiar[i]);
+            }
+        }
+
+        // Cuando se cambia "A FIAR" de un producto: se valida, se recalcula lo fiado y "SE LE SUMA".
+        // Un valor mal escrito no deja la grilla trabada: se corrige solo y se avisa debajo de la lista.
+        private void dgvSeLleva_CellEndEdit(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || e.RowIndex >= _lineas.Count || dgvSeLleva.Columns[e.ColumnIndex].Name != "colAFiar")
+                return;
+
+            LineaLlevada linea = _lineas[e.RowIndex];
+            DataGridViewRow fila = dgvSeLleva.Rows[e.RowIndex];
+            string texto = Convert.ToString(fila.Cells["colAFiar"].Value) ?? string.Empty;
+
+            if (!LectorNumerico.TryEntero(texto, out int unidades))
+            {
+                lblAviso.Text = "En \"A FIAR\" va un número entero (0 o más). Quedó en " + _aFiar[e.RowIndex] + ".";
+            }
+            else if (unidades > linea.Cantidad)
+            {
+                _aFiar[e.RowIndex] = linea.Cantidad;
+                lblAviso.Text = "Se lleva " + linea.Cantidad + " de " + linea.Producto + ": no se pueden fiar más.";
+            }
+            else
+            {
+                _aFiar[e.RowIndex] = unidades;
+                lblAviso.Text = string.Empty;
+            }
+
+            fila.Cells["colAFiar"].Value = _aFiar[e.RowIndex];
+            fila.Cells["colFiado"].Value = linea.Precio * _aFiar[e.RowIndex];
+            RecalcularMontoAFiar();
+        }
+
+        // "SE LE SUMA" = lo que quedó fiado (con el mismo recargo que tiene la compra). Si se fía todo, es el total de la compra tal cual.
+        private void RecalcularMontoAFiar()
+        {
+            decimal totalLineas = _lineas.Sum(l => l.Precio * l.Cantidad);
+            decimal fiadoLineas = _lineas.Select((l, i) => l.Precio * _aFiar[i]).Sum();
+
+            decimal monto;
+            if (_lineas.Select((l, i) => _aFiar[i] == l.Cantidad).All(x => x) || totalLineas <= 0)
+                monto = montoActualCompra;
+            else
+                monto = Math.Round(fiadoLineas * (montoActualCompra / totalLineas), 2, MidpointRounding.AwayFromZero);
+
+            txtSumaDeuda.Text = monto.ToString("0.00");
+            ActualizarResumenDeCompra();
+        }
+
+        private void txtSumaDeuda_TextChanged(object sender, EventArgs e)
+        {
+            ActualizarResumenDeCompra();
+        }
+
+        // Debajo de la lista: cuánto es la compra y cuánto paga ahora (lo que no se fía).
+        private void ActualizarResumenDeCompra()
+        {
+            lblTotalCompra.Text = "TOTAL DE LA COMPRA: $ " + montoActualCompra.ToString("N2");
+
+            if (LectorNumerico.TryMontoOCero(txtSumaDeuda.Text, out decimal aFiar))
+                lblPagaAhora.Text = "PAGA AHORA: $ " + Math.Max(0m, montoActualCompra - aFiar).ToString("N2") + (HayUnidadesSinFiar() ? "  CON" : "");
+            else
+                lblPagaAhora.Text = "PAGA AHORA: ----";
+
+            // El método de pago solo tiene sentido si queda algo que se paga en el momento.
+            cboPagaCon.Visible = HayUnidadesSinFiar();
         }
 
         private void CargarComboDeudores()
@@ -135,17 +288,65 @@ namespace TPFinalNivel2_RuizDiaz
                     return;
                 }
 
+                if (_lineas.Count > 0 && _aFiar.Sum() == 0)
+                {
+                    MessageBox.Show("No hay ningún producto para fiar: poné en \"A FIAR\" cuántas unidades quedan en la cuenta.");
+                    dgvSeLleva.Focus();
+                    return;
+                }
+
+                // Qué unidades quedan a nombre del deudor (lo demás lo paga en el momento).
+                Dictionary<int, int> cantidadesAFiar = null;
+                if (_lineas.Count > 0)
+                {
+                    cantidadesAFiar = new Dictionary<int, int>();
+                    for (int i = 0; i < _lineas.Count; i++)
+                        cantidadesAFiar[_lineas[i].IdArticulo] = _aFiar[i];
+                }
+
+                // Lo que el cliente paga en el momento (lo que no se fía) se registra como una venta aparte,
+                // con el método que se eligió: así esa plata entra a la caja y a los informes.
+                PagoInmediato pagoInmediato = null;
+                decimal subtotalFiado = _subtotalSinRecargo;
+                if (_lineas.Count > 0 && HayUnidadesSinFiar())
+                {
+                    Metodo_de_pago metodo = cboPagaCon.SelectedItem as Metodo_de_pago;
+                    if (metodo == null)
+                    {
+                        MessageBox.Show("Elegí con qué método paga lo que no se fía.");
+                        cboPagaCon.Focus();
+                        return;
+                    }
+
+                    decimal subtotalPagado = _lineas.Select((l, i) => l.Precio * (l.Cantidad - _aFiar[i])).Sum();
+                    subtotalFiado = Math.Max(0m, _subtotalSinRecargo - subtotalPagado);
+                    pagoInmediato = new PagoInmediato
+                    {
+                        IdMetodo = metodo.id,
+                        NombreMetodo = metodo.MetodoPago,
+                        SubtotalSinRecargo = subtotalPagado,
+                        Total = Math.Max(0m, montoActualCompra - montoAFiar)
+                    };
+                }
+
                 // Venta, líneas, descuento de stock y detalle del deudor en UNA sola transacción:
                 // si algo falla no queda ni la deuda ni el stock a medias.
                 negocio.RegistrarVentaCompleta(
                     _listaArticulos,
                     IdsMetodoPago.Fiado,
                     _nombreMetodo,
-                    _subtotalSinRecargo,
+                    subtotalFiado,
                     montoAFiar,
-                    seleccionado.Id);
+                    seleccionado.Id,
+                    cantidadesAFiar,
+                    pagoInmediato);
 
-                MessageBox.Show($"¡Venta fiada registrada con éxito!");
+                if (pagoInmediato != null)
+                    MessageBox.Show("¡Venta fiada registrada con éxito!" + Environment.NewLine +
+                                    "Quedaron fiados $ " + montoAFiar.ToString("N2") + " y se cobraron $ " +
+                                    pagoInmediato.Total.ToString("N2") + " con " + pagoInmediato.NombreMetodo + ".");
+                else
+                    MessageBox.Show($"¡Venta fiada registrada con éxito!");
                 this.DialogResult = DialogResult.OK;
                 this.Close();
             }

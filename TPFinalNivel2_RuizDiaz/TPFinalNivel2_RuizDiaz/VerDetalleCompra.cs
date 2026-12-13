@@ -41,20 +41,30 @@ namespace TPFinalNivel2_RuizDiaz
 
         private void VerDetalleCompra_Load(object sender, EventArgs e)
         {
-            detalle = negocio.listadetalle(IdCompra);
+            lblTotal.Text = TotalCompra.ToString();
 
-
-             if (detalle == null)
+            try
             {
+                detalle = negocio.listadetalle(IdCompra);
+            }
+            catch (Exception ex)
+            {
+                // La capa de negocio ya no muestra mensajes: si falla la consulta, avisa esta pantalla (y queda anotado en el registro).
+                RegistroErrores.Registrar(ex, "Error al leer el detalle de la compra " + IdCompra);
+                MessageBox.Show("No se pudo leer el detalle de la compra." + Environment.NewLine + Environment.NewLine + "Detalle: " + ex.Message,
+                                "Detalle de compra", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
-                MessageBox.Show("Tipo de pago cancelación de Deuda. /n Usted pagó: " + TotalCompra);
+            if (detalle.Count == 0)
+            {
+                MessageBox.Show("Esta compra no tiene productos cargados en el detalle.", "Detalle de compra",
+                                MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
 
             DgvDetalles.DataSource = detalle;
 
             OcultarColumna();
-
-            lblTotal.Text = TotalCompra.ToString();
 
            
         }

@@ -57,7 +57,6 @@ namespace TPFinalNivel2_RuizDiaz
             DateTime HoraFin = new DateTime(anio, mes, dia, DtpHoraFin.Value.Hour, DtpHoraFin.Value.Minute, 59);
 
             PagoAProveedoresNegocio negocio = new PagoAProveedoresNegocio();
-            decimal deudaHistorica; // Variable para recibir el valor out
 
             try
             {
