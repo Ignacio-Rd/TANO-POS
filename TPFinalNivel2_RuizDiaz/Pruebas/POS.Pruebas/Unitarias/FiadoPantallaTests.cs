@@ -15,6 +15,7 @@ namespace POS.Pruebas.Unitarias
     [TestFixture]
     [NUnit.Framework.Category("Unitaria")]
     [Apartment(ApartmentState.STA)]
+    [SetCulture("es-AR")]   // los montos se muestran con coma decimal; el servidor de CI usa en-US
     public class FiadoPantallaTests
     {
         private static List<Articulos> Carrito(params (int id, string nombre, decimal precio, int cantidad)[] lineas)
