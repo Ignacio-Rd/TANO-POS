@@ -60,7 +60,7 @@
             this.label1.Name = "label1";
             this.label1.Size = new System.Drawing.Size(71, 24);
             this.label1.TabIndex = 0;
-            this.label1.Text = "Codigo";
+            this.label1.Text = "Código";
             // 
             // label2
             // 
@@ -82,7 +82,7 @@
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(110, 24);
             this.label3.TabIndex = 2;
-            this.label3.Text = "Descripcion";
+            this.label3.Text = "Descripción";
             // 
             // txtCodigo
             // 
@@ -152,7 +152,7 @@
             this.label7.Name = "label7";
             this.label7.Size = new System.Drawing.Size(87, 24);
             this.label7.TabIndex = 11;
-            this.label7.Text = "categoria";
+            this.label7.Text = "Categoría";
             // 
             // cbxMarcas
             // 
@@ -240,7 +240,7 @@
             this.BtnCategorias.Name = "BtnCategorias";
             this.BtnCategorias.Size = new System.Drawing.Size(188, 39);
             this.BtnCategorias.TabIndex = 22;
-            this.BtnCategorias.Text = "rubro";
+            this.BtnCategorias.Text = "Rubro";
             this.BtnCategorias.UseVisualStyleBackColor = false;
             this.BtnCategorias.Click += new System.EventHandler(this.BtnCategorias_Click);
             // 

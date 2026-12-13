@@ -10,11 +10,15 @@
 .EXAMPLE
     .\Preparar-Pendrive.ps1 -Salida 'E:\TANO-POS-Instalador'
     .\Preparar-Pendrive.ps1 -Salida "$env:TEMP\kit" -SinCompilar     # usa lo que ya está compilado
+    .\Preparar-Pendrive.ps1 -Salida 'E:\TANO-POS-Instalador' -ConDatosCliente   # versión para un cliente, con sus datos
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Salida,
-    [switch]$SinCompilar
+    [switch]$SinCompilar,
+    # Incluye Instalador\datos-cliente\datos-cliente.sql (datos reales de un cliente). Sin este interruptor el pendrive sale
+    # "genérico", sin ningún dato de clientes.
+    [switch]$ConDatosCliente
 )
 
 $ErrorActionPreference = 'Stop'
@@ -57,6 +61,11 @@ foreach ($d in 'app', 'sql', 'herramientas', 'prerequisitos') { [void](New-Item 
 if ($LASTEXITCODE -ge 8) { throw "No se pudo copiar el programa (robocopy $LASTEXITCODE)." }
 
 Copy-Item $ScriptSql (Join-Path $Salida 'sql') -Force
+if ($ConDatosCliente) {
+    $datosCliente = Join-Path $Instalador 'datos-cliente\datos-cliente.sql'
+    if (-not (Test-Path $datosCliente)) { throw "Pediste -ConDatosCliente pero no existe: $datosCliente" }
+    Copy-Item $datosCliente (Join-Path $Salida 'sql') -Force
+}
 Copy-Item (Join-Path $Instalador 'INSTALAR.bat') $Salida -Force
 Copy-Item (Join-Path $Instalador 'LEEME.md') $Salida -Force -ErrorAction SilentlyContinue
 foreach ($s in 'Instalar-TanoPos.ps1', 'Respaldar-TanoPos.ps1') { Copy-Item (Join-Path $Instalador "herramientas\$s") (Join-Path $Salida 'herramientas') -Force }
@@ -96,6 +105,7 @@ Write-Host ''
 Write-Host "Listo: $Salida" -ForegroundColor Green
 Write-Host ("  Programa : {0} archivos" -f (Get-ChildItem (Join-Path $Salida 'app') -Recurse -File).Count)
 Write-Host "  Versión  : $version  (código $commit)"
+if ($ConDatosCliente) { Write-Host '  Datos    : INCLUYE datos reales del cliente (sql\datos-cliente.sql). No compartir este pendrive.' -ForegroundColor Yellow }
 $pre = Get-ChildItem (Join-Path $Salida 'prerequisitos') -File | Where-Object { $_.Extension -eq '.exe' }
 if (-not $pre) { Write-Host '  FALTA poner en prerequisitos\ las dos descargas de Microsoft (ver LEEME-DESCARGAS.txt)' -ForegroundColor Yellow }
 else { $pre | ForEach-Object { Write-Host ("  Prerrequisito: {0} ({1:N0} MB)" -f $_.Name, ($_.Length / 1MB)) } }

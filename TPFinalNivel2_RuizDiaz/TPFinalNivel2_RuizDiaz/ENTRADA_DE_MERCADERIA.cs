@@ -23,11 +23,36 @@ namespace TPFinalNivel2_RuizDiaz
         
 
        
+        // Con qué método se le paga al proveedor: el cierre de caja descuenta el pago de ese método.
+        private ComboBox _cboMetodoPago;
+        private Label _lblMetodoPago;
+
+        private void CrearSelectorDeMetodoDePago()
+        {
+            _lblMetodoPago = new Label
+            {
+                AutoSize = true,
+                Text = "MÉTODO DE PAGO:",
+                Location = new Point(label8.Left, label8.Bottom + 14)
+            };
+            _cboMetodoPago = new ComboBox
+            {
+                DropDownStyle = ComboBoxStyle.DropDownList,
+                Location = new Point(TxtPagoAProveedor.Left, TxtPagoAProveedor.Bottom + 8),
+                Size = new Size(TxtPagoAProveedor.Width, TxtPagoAProveedor.Height),
+                TabIndex = TxtPagoAProveedor.TabIndex + 1
+            };
+            Controls.Add(_lblMetodoPago);
+            Controls.Add(_cboMetodoPago);
+        }
+
         void cargarcombo()
         {
             MetodoDePagoNegocio negocio = new MetodoDePagoNegocio();
-            var lista = negocio.Listametodo();
-           
+            var metodos = negocio.Listametodo();
+
+            _cboMetodoPago.DataSource = metodos;
+            _cboMetodoPago.SelectedIndex = -1;   // sin método elegido hasta que el usuario lo marque
         }
 
        
@@ -41,6 +66,7 @@ namespace TPFinalNivel2_RuizDiaz
         public ENTRADA_DE_MERCADERIA(string nombre, int id)
         {
             InitializeComponent();
+            CrearSelectorDeMetodoDePago();
             Diseno.Estilizador.Aplicar(this);
             nombreProveedor = nombre;
             idProveedor = id;
@@ -176,22 +202,23 @@ namespace TPFinalNivel2_RuizDiaz
                 decimal costo = Math.Round(decimal.Parse(PrecioCosto_txt.Text), 2, MidpointRounding.AwayFromZero);
                 decimal venta = Math.Round(decimal.Parse(txt_Precio_Venta.Text), 2, MidpointRounding.AwayFromZero);
 
-                negocio.SumarStock(cant, CodigoProdcutotxt.Text, costo, venta);
+                // Nada se guarda todavía: ni el stock ni los precios. Todo se aplica una sola vez al finalizar el ingreso,
+                // así cancelar la compra no deja el stock ni los precios cambiados.
                 DetalleCompra item = new DetalleCompra();
-                
-                item.IdProducto = CodigoProdcutotxt.Text;
-                item.Cantidad = int.Parse(Cantidad_Stock_Ingreso.Text);
 
-                // 3. CARGAR LOS DATOS DESDE LA DB (Para que se vean en la grilla)
-                item.PrecioCosto = Math.Round(negocio.ObtenerPrecioCostoPorId(CodigoProdcutotxt.Text), 2);
+                item.IdProducto = CodigoProdcutotxt.Text;
+                item.Cantidad = cant;
+                item.PrecioCosto = costo;
+                item.PrecioVenta = venta;
+                item.ActualizaPrecios = true;
                 item.Monto = Math.Round(item.Cantidad * item.PrecioCosto, 2);
-                item.NombreProducto = negocio.ObtenerNombrePorId(CodigoProdcutotxt.Text); // DEBES CREAR ESTE MÉTODO
+                item.NombreProducto = negocio.ObtenerNombrePorId(CodigoProdcutotxt.Text);
 
                 // 4. Agregar y refrescar
                 listaDetalle.Add(item);
                 ActualizarGrilla();
                 CalcularTotalCompra();
-                MessageBox.Show("¡precio actualizados y añadido a la lista de compras!", "Éxito");
+                MessageBox.Show("¡Añadido a la lista de compras! Los precios y el stock se actualizan al finalizar el ingreso.", "Éxito");
                 LimpiarFormulario();
             }
             catch (Exception ex)
@@ -275,6 +302,8 @@ namespace TPFinalNivel2_RuizDiaz
         {
 
             dgvListaCompra.Columns["IdProducto"].Visible = false;
+            if (dgvListaCompra.Columns.Contains("ActualizaPrecios"))
+                dgvListaCompra.Columns["ActualizaPrecios"].Visible = false;
 
         }
 
@@ -538,17 +567,19 @@ namespace TPFinalNivel2_RuizDiaz
                 return;
             }
 
-           /* string metodo;
+            decimal pagoAProveedor = string.IsNullOrWhiteSpace(TxtPagoAProveedor.Text)
+                ? 0
+                : decimal.Parse(TxtPagoAProveedor.Text);
 
-            metodo = cboMetodo.SelectedItem != null ? cboMetodo.SelectedItem.ToString() : "";
-
-            if (string.IsNullOrEmpty(metodo))
+            // Si se paga algo, hay que decir con qué método: así el cierre de caja lo descuenta del efectivo, banco, etc.
+            Metodo_de_pago metodoElegido = _cboMetodoPago.SelectedItem as Metodo_de_pago;
+            if (pagoAProveedor > 0 && metodoElegido == null)
             {
-                MessageBox.Show("Seleccione un método de pago", "Atención");
+                errorProvider2.SetError(_cboMetodoPago, "Elija con qué método se le paga al proveedor.");
+                MessageBox.Show("Elija el método de pago con el que se le paga al proveedor.", "Atención");
                 return;
-            }*/
-
-
+            }
+            errorProvider2.SetError(_cboMetodoPago, "");
 
             ClienteNegocio negocio = new ClienteNegocio();
             DialogResult respuesta = MessageBox.Show("¿Desea finalizar el ingreso de mercadería? Esto actualizará el stock de todos los productos.", "Confirmar", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
@@ -557,17 +588,10 @@ namespace TPFinalNivel2_RuizDiaz
             {
                 try
                 {
-                    decimal DineroAProveedor = string.IsNullOrWhiteSpace(TxtPagoAProveedor.Text)
-                    ? 0
-                    : decimal.Parse(TxtPagoAProveedor.Text);
-
-                    MetodoDePagoNegocio fondo = new MetodoDePagoNegocio();
-
-                   /* int Metodopago = fondo.IdDelMetodo(metodo); */
-                    // idProveedor es el que recibiste por parámetro al abrir el formulario
-                    negocio.GuardarCompraFinal(idProveedor, listaDetalle, DineroAProveedor, TotalCompra);
-
-                    /*fondo.restarAlFondo(Metodopago, DineroAProveedor);*/
+                    // Todo o nada: si falla algo no se guarda la compra, ni el stock, ni el pago.
+                    // idProveedor es el que se recibió por parámetro al abrir el formulario.
+                    negocio.GuardarCompraFinal(idProveedor, listaDetalle, pagoAProveedor, TotalCompra,
+                        metodoElegido != null ? metodoElegido.id : (int?)null);
 
                     MessageBox.Show("¡Stock actualizado y compra registrada con éxito!", "Éxito");
 
@@ -578,7 +602,7 @@ namespace TPFinalNivel2_RuizDiaz
                 }
                 catch (Exception ex)
                 {
-                    MessageBox.Show("Error crítico al finalizar: " + ex.Message);
+                    MessageBox.Show("No se pudo guardar la compra. No se registró nada (ni la compra, ni el stock, ni el pago); podés reintentar.\n\n" + ex.Message);
                 }
                 
                 

@@ -20,5 +20,9 @@ namespace Dominio
         public decimal PrecioVenta { get; set; }
         public decimal PrecioCosto { get; set; }
         public decimal Monto { get; set; }
+
+        // true cuando el ítem trae precios nuevos de costo y de venta para aplicar al artículo.
+        // Al finalizar el ingreso se guardan junto con el stock (una sola vez); si es false solo se suma stock.
+        public bool ActualizaPrecios { get; set; }
     }
 }

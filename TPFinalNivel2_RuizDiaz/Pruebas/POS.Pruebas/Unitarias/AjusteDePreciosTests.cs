@@ -30,6 +30,24 @@ namespace POS.Pruebas.Unitarias
 
             Assert.That(error.ParamName, Is.EqualTo("tipoAjuste"));
         }
+
+        [TestCase("PORC_COSTOVENTA", TipoAjustePrecio.PorcentajeCostoYVenta)]
+        [TestCase("CIFRA_COSTOVENTA", TipoAjustePrecio.CifraCostoYVenta)]
+        [TestCase("PORC_VENTA", TipoAjustePrecio.PorcentajeVenta)]
+        [TestCase("CIFRA_VENTA", TipoAjustePrecio.CifraVenta)]
+        [TestCase("PORC_COSTO", TipoAjustePrecio.PorcentajeCosto)]
+        [TestCase("CIFRA_COSTO", TipoAjustePrecio.CifraCosto)]
+        public void Parsear_ConvierteElTextoAlEnum_ySentenciaCoincide(string texto, TipoAjustePrecio esperado)
+        {
+            Assert.That(AjusteDePrecios.Parsear(texto), Is.EqualTo(esperado));
+            Assert.That(AjusteDePrecios.SentenciaUpdate(esperado), Is.EqualTo(AjusteDePrecios.SentenciaUpdate(texto)));
+        }
+
+        [Test]
+        public void SentenciaUpdate_ConEnumFueraDeRango_LanzaArgumentOutOfRangeException()
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => AjusteDePrecios.SentenciaUpdate((TipoAjustePrecio)99));
+        }
     }
 
     [TestFixture]

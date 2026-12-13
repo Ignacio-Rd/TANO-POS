@@ -2,3 +2,8 @@
 bin/
 obj/
 *.user
+
+# Datos reales de clientes: nunca al repositorio
+Instalador/datos-cliente/
+datos-cliente*.sql
+*.bak

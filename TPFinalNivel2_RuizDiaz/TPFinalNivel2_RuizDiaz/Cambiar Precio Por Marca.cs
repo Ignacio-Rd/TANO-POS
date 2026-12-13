@@ -98,7 +98,9 @@ namespace TPFinalNivel2_RuizDiaz
                     CategoriaNegocio catNego = new CategoriaNegocio();
                     CbxMarca.ValueMember = "Id";
                     CbxMarca.DisplayMember = "Descripcion";
-                    CbxMarca.DataSource = catNego.listarCategoria();
+                    var rubros = catNego.listarCategoria();
+                    rubros.Insert(0, new categoria { Id = 0, Descripcion = "— TODOS LOS RUBROS —" });
+                    CbxMarca.DataSource = rubros;
                 }
                 else if (modoActual == ModoAumento.Marca)
                 {
@@ -122,6 +124,9 @@ namespace TPFinalNivel2_RuizDiaz
                     // al diseño, llamarlo txtCodigoBarras y ponerlo como Visible = false 
                     // por defecto, y aquí ponerlo en true.
                 }
+
+                if (modoActual != ModoAumento.Producto)
+                    CrearExcepciones();
             }
             catch (Exception ex)
             {
@@ -141,55 +146,62 @@ namespace TPFinalNivel2_RuizDiaz
 
                 if (MessageBox.Show("¿Estás seguro?", "Confirmar", MessageBoxButtons.YesNo) == DialogResult.No) return;
 
+                var ajustes = new AjustePreciosNegocio();
+                var alcance = new AlcanceAjuste();
+
                 if (modoActual == ModoAumento.Categoria)
                 {
                     var seleccionado = (categoria)CbxMarca.SelectedItem;
-                    new CategoriaNegocio().AumentarPorRubro(seleccionado.Id, valor, tipo);
+                    alcance.Tipo = "RUBRO";
+                    alcance.IdSeleccion = seleccionado.Id;
+                    alcance.Descripcion = seleccionado.Id == 0 ? "Todos los rubros" : "Rubro: " + seleccionado.Descripcion;
+                    var marcaEx = _cbxMarcaExcluida.SelectedItem as Marca;
+                    if (marcaEx != null && marcaEx.Id != 0)
+                    {
+                        alcance.IdMarcaExcluida = marcaEx.Id;
+                        alcance.MarcaExcluidaNombre = marcaEx.Descripcion;
+                    }
                 }
                 else if (modoActual == ModoAumento.Marca)
                 {
                     var seleccionado = (Marca)CbxMarca.SelectedItem;
-                    new MarcasNegocio().AumentarPorMarca(seleccionado.Id, valor, tipo);
+                    alcance.Tipo = "MARCA";
+                    alcance.IdSeleccion = seleccionado.Id;
+                    alcance.Descripcion = "Marca: " + seleccionado.Descripcion;
                 }
-                /* else if (modoActual == ModoAumento.Producto)
-                 {
-                     // Buscamos el control TextBox que creamos dinámicamente
-                     TextBox txtBarras = (TextBox)this.Controls["txtCodigoBarras"];
-                     string codigo = txtBarras.Text;
-
-                     if (string.IsNullOrEmpty(codigo))
-                     {
-                         MessageBox.Show("Ingrese un código de barras.");
-                         return;
-                     }
-
-                     ArticuloNegocio negocio = new ArticuloNegocio();
-                     negocio.AumentarPorCodigo(codigo, valor, tipo); // Deberás crear este método en tu Negocio
-                    // negocio.SumarSoloCantidadStock(cantidadagregar, codigo);
-
-                 }*/
-
-                else if (modoActual == ModoAumento.Producto)
+                else // Producto
                 {
-                    // NO BUSQUES EL CONTROL POR NOMBRE. Usá la variable directamente.
-                    // Si en el diseño se llama txtCodigoBarras, usalo así:
-                    string codigo = txtCodigoBarras.Text;
-
-                    if (string.IsNullOrEmpty(codigo))
+                    string codigo = txtCodigoBarras.Text.Trim();
+                    if (codigo.Length == 0)
                     {
                         MessageBox.Show("Ingrese un código de barras.");
                         return;
                     }
-
-                    ArticuloNegocio negocio = new ArticuloNegocio();
-                    // Aquí es donde ahora sí va a llegar el punto de control
-                    negocio.AumentarPorCodigo(codigo, valor, tipo);
-                    this.DialogResult = DialogResult.OK;
-                    this.Close();
+                    alcance.Tipo = "CODIGO";
+                    alcance.Codigo = codigo;
+                    alcance.Descripcion = "Producto: " + (string.IsNullOrEmpty(lblProducto.Text) ? codigo : lblProducto.Text);
                 }
 
-                MessageBox.Show("CAMBIOS APLICADOS.");
+                if (modoActual != ModoAumento.Producto && _txtCodigosExcluidos != null)
+                {
+                    alcance.CodigosExcluidos = _txtCodigosExcluidos.Text
+                        .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(c => c.Trim()).Distinct().ToList();
+                }
+
+                int idAjuste = ajustes.Aplicar(alcance, valor, tipo);
+                if (idAjuste == 0)
+                {
+                    MessageBox.Show("No hay artículos para modificar con esos filtros. No se cambió nada.");
+                    return;
+                }
+
+                ResumenAjuste resumen = ajustes.UltimoAjuste();
+                this.DialogResult = DialogResult.OK;
+                using (var informe = new Auditoria.InformeCambioPreciosForm(resumen))
+                    informe.ShowDialog(this);
                 this.Close();
+                return;
             }
             catch (Exception ex)
             {
@@ -197,7 +209,29 @@ namespace TPFinalNivel2_RuizDiaz
             }
         }
 
+        // Controles de excepción (se arman por código para no tocar el diseñador).
+        private ComboBox _cbxMarcaExcluida;
+        private TextBox _txtCodigosExcluidos;
 
+        private void CrearExcepciones()
+        {
+            const int y = 572;
+            if (modoActual == ModoAumento.Categoria)
+            {
+                var lblMarca = new Label { Text = "EXCEPTO LA MARCA:", AutoSize = true, Location = new Point(80, y + 4) };
+                _cbxMarcaExcluida = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(235, y), Width = 200, ValueMember = "Id", DisplayMember = "Descripcion" };
+                var marcas = new MarcasNegocio().listarmarca();
+                marcas.Insert(0, new Marca { Id = 0, Descripcion = "(ninguna)" });
+                _cbxMarcaExcluida.DataSource = marcas;
+                Controls.Add(lblMarca);
+                Controls.Add(_cbxMarcaExcluida);
+            }
+
+            var lblCod = new Label { Text = "EXCEPTO CÓDIGOS (separados por coma):", AutoSize = true, Location = new Point(80, y + 38) };
+            _txtCodigosExcluidos = new TextBox { Location = new Point(400, y + 34), Width = 300 };
+            Controls.Add(lblCod);
+            Controls.Add(_txtCodigosExcluidos);
+        }
 
 
         private bool CampoValido()

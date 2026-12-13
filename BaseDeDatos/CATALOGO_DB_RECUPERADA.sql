@@ -310,5 +310,43 @@ IF COL_LENGTH('dbo.Venta_Por_Producto', 'StockDescontado') IS NULL
     ALTER TABLE dbo.Venta_Por_Producto ADD StockDescontado BIT NOT NULL CONSTRAINT DF_VentaPorProducto_StockDescontado DEFAULT 1;
 GO
 
+-- ---------------------------------------------------------------
+-- 9. Cambios masivos de precios: informe y rollback del ultimo cambio.
+-- Cada cambio masivo guarda una cabecera y el antes/despues de cada articulo tocado.
+-- "Revertido" marca que el cambio ya se deshizo (solo se puede deshacer el ultimo).
+-- ---------------------------------------------------------------
+IF OBJECT_ID('dbo.AJUSTES_PRECIOS', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.AJUSTES_PRECIOS (
+        Id             INT IDENTITY(1,1) CONSTRAINT PK_AjustesPrecios PRIMARY KEY,
+        Fecha          DATETIME      NOT NULL CONSTRAINT DF_AjustesPrecios_Fecha DEFAULT GETDATE(),
+        Usuario        NVARCHAR(100) NULL,
+        Alcance        NVARCHAR(200) NOT NULL,
+        TipoAjuste     VARCHAR(20)   NOT NULL,
+        Valor          DECIMAL(18,4) NOT NULL,
+        Excepciones    NVARCHAR(500) NULL,
+        Revertido      BIT           NOT NULL CONSTRAINT DF_AjustesPrecios_Revertido DEFAULT 0,
+        FechaRevertido DATETIME      NULL
+    );
+END
+GO
+
+IF OBJECT_ID('dbo.AJUSTES_PRECIOS_DETALLE', 'U') IS NULL
+BEGIN
+    CREATE TABLE dbo.AJUSTES_PRECIOS_DETALLE (
+        Id             INT IDENTITY(1,1) CONSTRAINT PK_AjustesPreciosDetalle PRIMARY KEY,
+        IdAjuste       INT           NOT NULL,
+        IdArticulo     INT           NOT NULL,
+        Codigo         VARCHAR(50)   NULL,
+        Nombre         VARCHAR(100)  NULL,
+        CostoAntes     DECIMAL(18,2) NOT NULL,
+        CostoDespues   DECIMAL(18,2) NOT NULL,
+        PrecioAntes    DECIMAL(18,2) NOT NULL,
+        PrecioDespues  DECIMAL(18,2) NOT NULL
+    );
+    CREATE INDEX IX_AjustesPreciosDetalle_Ajuste ON dbo.AJUSTES_PRECIOS_DETALLE (IdAjuste);
+END
+GO
+
 PRINT 'Base CATALOGO_DB_RECUPERADA lista.';
 GO
