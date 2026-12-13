@@ -99,43 +99,6 @@ namespace Negocio_
             }
         }
 
-        public void RegistrarEntrada(Compras nueva, List<DetalleCompra> detalles)
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-            try
-            {
-                // 1. Insertamos la compra y pedimos el ID generado con SCOPE_IDENTITY()
-                string consulta = @"INSERT INTO COMPRAS (IdProveedor, Fecha, TotalCompra) 
-                            VALUES (@idProv, @fecha, @total); 
-                            SELECT SCOPE_IDENTITY();";
-
-                datos.SetearConsulta(consulta);
-                datos.setearParametro("@idProv", nueva.IdProveedor);
-                datos.setearParametro("@fecha", DateTime.Today);
-
-
-
-
-                // Ejecutamos y guardamos el ID
-                int idGenerado = Convert.ToInt32(datos.EjecutarScalar());
-
-                // 2. Ahora guardamos los productos vinculados a ese ID
-                foreach (var item in detalles)
-                {
-                    datos.LimpiarParametros();
-                    datos.SetearConsulta("INSERT INTO DETALLE_COMPRAS (IdCompra, IdProducto, Cantidad, PrecioCosto) VALUES (@idC, @idP, @cant, @precio)");
-                    datos.setearParametro("@idC", idGenerado);
-                    datos.setearParametro("@idP", item.IdProducto);
-                    datos.EjecutarAccion();
-                    // ... ejecutarAccion() ...
-                }
-            }
-            finally
-            {
-                datos.CerrarConexion();
-            }
-        }
-
 
        
 

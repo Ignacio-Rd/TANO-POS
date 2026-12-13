@@ -18,48 +18,6 @@ namespace Negocio_
     {
 
 
-        public List<Venta_Por_Producto> listarProductos()
-        {
-            List<Venta_Por_Producto> lista = new List<Venta_Por_Producto>();
-
-            AccesoDATOS datos = new AccesoDATOS();
-
-            try
-            {
-
-                datos.SetearConsulta(
-                    "SELECT VP.Fecha, VP.Producto, VP.Cantidad, VP.PrecioUnitario, VP.ImporteLinea " +
-                    "FROM Venta_Por_Producto VP " +
-                    "INNER JOIN Ventas V ON V.Id = VP.IdVenta"
-                );
-                datos.EjecutarLectura();
-
-                while (datos.Lector.Read())
-                {
-                    Venta_Por_Producto aux = new Venta_Por_Producto();
-                    aux.Fecha = (DateTime)datos.Lector["Fecha"];
-                    aux.Producto = (string)datos.Lector["Producto"];
-                    aux.Cantidad = (int)datos.Lector["Cantidad"];
-                    aux.PrecioUnitario = Convert.ToDecimal(datos.Lector["PrecioUnitario"]);
-                    aux.ImporteLinea = Convert.ToDecimal(datos.Lector["ImporteLinea"]);
-                    lista.Add(aux);
-                }
-
-                return lista;
-
-            }
-
-            catch (Exception)
-            {
-
-                throw;
-            }
-            finally
-            {
-                datos.CerrarConexion();
-            }
-
-        }
         public TICKET Agregar_Venta_Producto(List<Articulos> producto_Vendidos, DateTime fecha, int idVenta, decimal TOTAL, string impuestos, decimal TOTALFINAL)
         {
 
@@ -274,14 +232,6 @@ namespace Negocio_
             return ticket;
         }
 
-        public void Buscar_Producto_Cantidad(DateTime fecha)
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-
-            datos.SetearConsulta("select Producto, Cantidad");
-
-        }
-
         // ... dentro de tu clase o evento (ej: un clic de botón)
 
         public DataTable CargarVentasEnDataGridView(string IdArticulo, DateTime FechaInicio, DateTime FechaFinal)
@@ -317,69 +267,6 @@ namespace Negocio_
             finally
             {
                 datos.CerrarConexion();
-            }
-        }
-
-        public void GuardarDetalleFiado(List<Articulos> productosVendidos, int idVenta)
-        {
-            if (productosVendidos == null || productosVendidos.Count == 0) return;
-
-            ArticuloNegocio artNegocio = new ArticuloNegocio();
-
-            // Acumular cantidades igual que en Agregar_Venta_Producto
-            Dictionary<int, int> cantidadesAcumuladas = new Dictionary<int, int>();
-            Dictionary<int, Articulos> detallesArticulos = new Dictionary<int, Articulos>();
-
-            foreach (var producto in productosVendidos)
-            {
-                if (producto == null || producto.Id == 0) continue;
-
-                int idArticulo = producto.Id;
-
-                if (cantidadesAcumuladas.ContainsKey(idArticulo))
-                {
-                    cantidadesAcumuladas[idArticulo] += 1;
-                }
-                else
-                {
-                    cantidadesAcumuladas.Add(idArticulo, 1);
-                    if (!detallesArticulos.ContainsKey(idArticulo))
-                        detallesArticulos.Add(idArticulo, producto);
-                }
-            }
-
-            // Insertar cada producto en DETALLE_COMPRAS_FIADO
-            foreach (var idArticulo in cantidadesAcumuladas.Keys)
-            {
-                int cantidad = cantidadesAcumuladas[idArticulo];
-                Articulos detalle = detallesArticulos[idArticulo];
-
-                decimal precioCosto = artNegocio.ObtenerPrecioCostoPorId(detalle.codigo.ToString());
-                decimal precioVenta = artNegocio.ObtenerPrecioPorId(idArticulo);
-
-                AccesoDATOS datos = new AccesoDATOS();
-                try
-                {
-                    datos.SetearConsultaClear(@"INSERT INTO DETALLE_COMPRAS_FIADO 
-                (IdVenta, IdProducto, Cantidad, PrecioCostoUnitario, PrecioVentaUnitario) 
-                VALUES (@idVenta, @idProducto, @cantidad, @precioCosto, @precioVenta)");
-
-                    datos.setearParametro("@idVenta", idVenta);
-                    datos.setearParametro("@idProducto", detalle.codigo.ToString());
-                    datos.setearParametro("@cantidad", cantidad);
-                    datos.setearParametro("@precioCosto", precioCosto);
-                    datos.setearParametro("@precioVenta", precioVenta);
-
-                    datos.EjecutarAccionNUEVO();
-                }
-                catch (Exception ex)
-                {
-                    throw new Exception("Error al guardar detalle fiado: " + ex.Message, ex);
-                }
-                finally
-                {
-                    datos.CerrarConexion();
-                }
             }
         }
 

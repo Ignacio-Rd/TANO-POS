@@ -5,7 +5,7 @@ VisualStudioVersion = 15.0.35706.147
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TPFinalNivel2_RuizDiaz", "TPFinalNivel2_RuizDiaz.csproj", "{19EA964F-C9B4-4C1A-81FD-7F70E85C259F}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Negocios", "..\Negocio}\Negocios.csproj", "{FE4CA455-1F4E-4BD9-98CE-49C7E3915603}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Negocios", "..\Negocio\Negocios.csproj", "{FE4CA455-1F4E-4BD9-98CE-49C7E3915603}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Dominio", "..\Dominio\Dominio.csproj", "{E70522AF-135A-40C1-BE01-A1477728A9EA}"
 EndProject

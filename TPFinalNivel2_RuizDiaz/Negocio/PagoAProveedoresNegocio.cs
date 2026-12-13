@@ -268,19 +268,6 @@ WHERE CONVERT(DATE, D.Fecha) = @fecha");
 
                 return lista;
 
-                /*2. QUERY DE DEUDA HISTÓRICA
-                datos.LimpiarParametros(); // Limpiamos por seguridad
-                // 3. Obtener la Deuda Histórica Total (Saldo real acumulado)
-                datos.SetearConsulta(@"
-            SELECT 
-            (ISNULL((SELECT SUM(Total) FROM Ventas V INNER JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo WHERE M.metodo_pago = 'FIADO'), 0) - 
-             ISNULL((SELECT SUM(Monto) FROM PAGOS_DEUDORES), 0)) as SaldoHistorico");
-
-                datos.EjecutarLectura();
-                if (datos.Lector.Read())
-                {
-                    deudaHistorica = (decimal)datos.Lector["SaldoHistorico"];
-                }*/
 
                
             }
@@ -304,7 +291,7 @@ WHERE CONVERT(DATE, D.Fecha) = @fecha");
         D.PrecioCostoUnitario AS PrecioCosto, 
         (D.cantidad * D.PrecioCostoUnitario) AS Monto 
     FROM DETALLE_COMPRAS D
-    INNER JOIN ARTICULOS P ON CAST(D.IdProducto AS VARCHAR) = CAST(P.Codigo AS VARCHAR)
+    INNER JOIN ARTICULOS P ON D.IdProducto = P.Codigo
     WHERE D.IdCompra = @idCompra";
 
                 datos.SetearConsulta(consulta);

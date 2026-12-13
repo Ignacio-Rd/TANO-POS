@@ -224,7 +224,7 @@ namespace Negocio_
                    DF.PrecioCostoUnitario, DF.PrecioVentaUnitario,
                    A.Nombre AS NombreProducto
             FROM DETALLE_COMPRAS_FIADO DF
-            LEFT JOIN ARTICULOS A ON CAST(DF.IdProducto AS VARCHAR) = CAST(A.Codigo AS VARCHAR)
+            LEFT JOIN ARTICULOS A ON DF.IdProducto = A.Codigo
             WHERE DF.IdVenta = @idVenta");
 
                 datos.setearParametro("@idVenta", idVenta);
@@ -358,26 +358,6 @@ namespace Negocio_
             }
         }
 
-        public int ObtenerIdCompra() {
-
-            AccesoDATOS datos = new AccesoDATOS();
-            int idCompraGenerada = Convert.ToInt32(datos.EjecutarScalar());
-            return idCompraGenerada;
-        }
-
-        public void ActualizarTotalCompra(int idCompra, decimal nuevoTotal)
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-            try
-            {
-                datos.SetearConsulta("UPDATE COMPRAS SET TotalCompra = @total WHERE Id = @id");
-                datos.setearParametro("@total", nuevoTotal);
-                datos.setearParametro("@id", idCompra);
-                datos.EjecutarAccion();
-            }
-            catch (Exception) { throw; }
-            finally { datos.CerrarConexion(); }
-        }
     }
 }
 

@@ -156,7 +156,6 @@ namespace Negocio_
         {
             List<Ventas> lista = new List<Ventas>();
             AccesoDATOS datos = new AccesoDATOS();
-            decimal deudaHistorica = 0;
 
             try
             {
@@ -309,28 +308,6 @@ namespace Negocio_
             finally
             {
                 datos.CerrarConexion();
-            }
-        }
-
-        public int RegistrarVenta(Ventas nueva, int idCliente)
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-            try
-            {
-                // Agregamos SELECT SCOPE_IDENTITY() al final para recuperar el ID
-                datos.SetearConsulta("INSERT INTO VENTAS (Fecha, Total, id_metodo, IdCliente) VALUES (@fecha, @total, @idmetodo, @idcliente); SELECT SCOPE_IDENTITY();");
-                datos.setearParametro("@fecha", nueva.Fecha);
-                datos.setearParametro("@total", nueva.Total);
-                datos.setearParametro("@idmetodo", nueva.metododepago.id);
-                datos.setearParametro("@idcliente", idCliente);
-
-                // ejecutarScalar devuelve el primer valor de la primera fila (nuestro ID)
-                object resultado = datos.EjecutarScalar();
-                return Convert.ToInt32(resultado);
-            }
-            catch (Exception)
-            {
-                throw;
             }
         }
 

@@ -310,20 +310,6 @@ namespace Negocios
             return Math.Round(valor, 2, MidpointRounding.AwayFromZero);
         }
 
-        public void ModificarPrecios(string codigo, decimal precioCosto, decimal precioVenta)
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-            try
-            {
-                datos.SetearConsulta("UPDATE ARTICULOS SET PrecioCosto = @precioCosto, Precio = @precioVenta WHERE Codigo = @codigo");
-                datos.setearParametro("@precioCosto", ADosDecimales(precioCosto));
-                datos.setearParametro("@precioVenta", ADosDecimales(precioVenta));
-                datos.setearParametro("@codigo", codigo);
-                datos.EjecutarAccion();
-            }
-            catch (Exception) { throw; }
-        }
-
 
 
         // "%", "_" y "[" tienen significado especial dentro de un LIKE: se escapan para que se busquen como texto común.
@@ -498,11 +484,6 @@ namespace Negocios
 
                 }
 
-              //  if (esVenta)
-                //{
-                  //  Descontar_Stock(codigo);
-                //}
-
                 return lista;
 
             }
@@ -623,32 +604,6 @@ namespace Negocios
 
         }
 
-        public List<Articulos> ListarArticulo()
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-
-            List<Articulos> lista = new List<Articulos>();
-
-            datos.SetearConsulta("select Nombre from ARTICULOS;");
-            try
-            {
-                datos.EjecutarLectura();
-
-                while (datos.Lector.Read())
-                {
-                Articulos aux = new Articulos();
-                aux.Nombre = (string)datos.Lector["Nombre"];
-                lista.Add(aux);
-            }
-
-                return lista;
-            }
-            finally
-            {
-                datos.CerrarConexion();
-            }
-        }
-
         public List<Articulos> buscarmarca(string Marca)
         {
             List<Articulos> lista = new List<Articulos>();
@@ -747,54 +702,6 @@ namespace Negocios
             {
                 datos.CerrarConexion();
             }
-        }
-
-        public void SumarSoloCantidadStock(int cantidad, string codigo)
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-
-            try
-            {
-                datos.SetearConsulta("update articulos set stock = stock + @cantidad where codigo = @codigo");
-                datos.setearParametro("@cantidad", cantidad);
-                datos.setearParametro("@codigo", codigo);
-
-                datos.EjecutarAccion();
-            }
-            catch (Exception)
-            {
-
-                throw;
-            }
-
-            finally { datos.CerrarConexion(); }
-        }
-
-   public void SumarStock (int Cantidad, string codigo, decimal PrecioCosto, decimal PrecioVenta)
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-            try
-            {
-                datos.SetearConsulta("update articulos set stock = stock + @cantidad, PrecioCosto = @preciocosto, Precio = @precioventa where codigo = @codigo");
-                datos.setearParametro("@cantidad", Cantidad);
-                datos.setearParametro("@preciocosto", ADosDecimales(PrecioCosto));
-                datos.setearParametro("@precioventa", ADosDecimales(PrecioVenta));
-                datos.setearParametro("@codigo", codigo);
-
-                datos.EjecutarAccion();
-            }
-            catch (Exception)
-            {
-
-                throw;
-            }
-            finally
-            {
-                datos.CerrarConexion();
-            }
-
-            
-
         }
 
         public void AumentarPorCodigo(string codigo, decimal porcentajeOCifra, string tipoAjuste)

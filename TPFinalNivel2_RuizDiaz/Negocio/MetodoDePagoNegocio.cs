@@ -236,27 +236,5 @@ namespace Negocio_
 
         }
 
-
-       /* public void SumarAlFondo(int idMetodo, decimal monto)
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-            datos.SetearConsulta("UPDATE metodos_de_pago SET fondo_inicial = fondo_inicial + @monto WHERE id_metodo = @idMetodo");
-            datos.setearParametro("@monto", monto);
-            datos.setearParametro("@idMetodo", idMetodo);
-            datos.EjecutarAccion();
-        }
-
-        public void restarAlFondo(int idMetodo, decimal monto)
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-            datos.SetearConsulta("UPDATE metodos_de_pago SET fondo_inicial = fondo_inicial - @monto WHERE id_metodo = @idMetodo");
-            datos.setearParametro("@monto", monto);
-            datos.setearParametro("@idMetodo", idMetodo);
-            datos.EjecutarAccion();
-        }*/
-
-
     }
     }
-
-
