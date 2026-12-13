@@ -51,14 +51,37 @@ namespace Negocio_
 
 
 
+        // True si ya hay un proveedor con ese nombre (sin distinguir mayúsculas ni espacios de los costados).
+        public bool ExisteNombre(string nombre)
+        {
+            AccesoDATOS datos = new AccesoDATOS();
+            try
+            {
+                datos.SetearConsulta("SELECT COUNT(*) FROM PROVEEDORES WHERE LTRIM(RTRIM(Nombre)) = @nombre");
+                datos.setearParametro("@nombre", (nombre ?? string.Empty).Trim());
+                return Convert.ToInt32(datos.EjecutarScalar()) > 0;
+            }
+            finally
+            {
+                datos.CerrarConexion();
+            }
+        }
+
         public void agregar(Proveedor nuevo)
         {
+            // Dos proveedores con el mismo nombre se confunden en las pantallas; se evita desde el alta.
+            string nombre = (nuevo.Nombre ?? string.Empty).Trim();
+            if (nombre.Length == 0)
+                throw new ArgumentException("El nombre del proveedor no puede estar vacío.");
+            if (ExisteNombre(nombre))
+                throw new InvalidOperationException("Ya existe un proveedor llamado '" + nombre + "'.");
+
             AccesoDATOS datos = new AccesoDATOS();
 
             try
             {
                 datos.SetearConsulta("INSERT INTO PROVEEDORES (Nombre, Cuit, Telefono, Estado) VALUES (@nombre, @cuit, @tel, 1)");
-                datos.setearParametro("@nombre", nuevo.Nombre);
+                datos.setearParametro("@nombre", nombre);
 
                 // Esto evita el error de la captura 442
                 datos.setearParametro("@cuit", (object)nuevo.Cuit ?? DBNull.Value);

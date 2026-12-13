@@ -42,6 +42,11 @@ namespace TPFinalNivel2_RuizDiaz
                     this.Close();
                 }
             }
+            catch (InvalidOperationException ex)
+            {
+                // Por ejemplo: ya existe un proveedor con ese nombre. Se muestra el motivo, sin datos técnicos.
+                MessageBox.Show(ex.Message, "Proveedor", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.ToString());

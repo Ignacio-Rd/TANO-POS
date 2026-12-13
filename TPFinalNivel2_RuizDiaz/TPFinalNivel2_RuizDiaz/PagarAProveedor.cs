@@ -17,13 +17,17 @@ namespace TPFinalNivel2_RuizDiaz
     {
         
 
+        // Se identifica al proveedor por su ID: el nombre puede repetirse.
+        int idProveedor;
+
         string nombreProveedor;
 
         decimal deudaAProveedor;
 
 
-        public PagarAProveedor(string nombre, decimal Deuda)
+        public PagarAProveedor(int id, string nombre, decimal Deuda)
         {
+            idProveedor = id;
             nombreProveedor = nombre;
 
             deudaAProveedor = Deuda;
@@ -63,7 +67,7 @@ namespace TPFinalNivel2_RuizDiaz
 
 
             // 2. Validar el PAGO AL PROVEEDOR
-            if (!decimal.TryParse(TxtPagoAProveedor.Text, out decimal pago) || pago < 0)
+            if (!decimal.TryParse(TxtPagoAProveedor.Text, out decimal pago) || pago <= 0)
             {
                 errorProvider1.SetError(TxtPagoAProveedor, "Ingrese un monto de pago válido mayor a cero.");
                 esValido = false;
@@ -107,8 +111,6 @@ namespace TPFinalNivel2_RuizDiaz
                 if (MessageBox.Show($"¿Confirmar cobro de {TxtPagoAProveedor.Text:C}?", "Confirmar",
                      MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
-                    int idProveedor = negocio.BuscarIdPorNombre(nombreProveedor);
-
                     decimal DineroAProveedor = decimal.Parse(TxtPagoAProveedor.Text);
 
                     int metododepagoid = metododepago.IdDelMetodo(metodo);
