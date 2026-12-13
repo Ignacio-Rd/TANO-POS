@@ -115,14 +115,7 @@ namespace TPFinalNivel2_RuizDiaz.Diseno
 
             // Anillo de foco: visible solo cuando el botón tiene el foco del teclado.
             if (Focused && Enabled)
-            {
-                var anillo = new RectangleF(0.75f, 0.75f, Width - 2f, Height - 2f);
-                using (GraphicsPath camino = Tema.RectanguloRedondeado(anillo, Radio + 1))
-                using (var pluma = new Pen(Tema.Hex("#93C5FD"), 2.5f))
-                {
-                    g.DrawPath(pluma, camino);
-                }
-            }
+                Tema.DibujarAnilloDeFoco(g, Width, Height, Radio);
 
             int margenDerecho = 12;
             Rectangle zonaTexto = new Rectangle(12, 0, Width - 24, Height);

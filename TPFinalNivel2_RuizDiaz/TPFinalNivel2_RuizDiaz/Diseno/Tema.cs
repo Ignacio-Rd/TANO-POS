@@ -149,6 +149,24 @@ namespace TPFinalNivel2_RuizDiaz.Diseno
             return camino;
         }
 
+        // Anillo de foco de los botones: un borde oscuro grueso por fuera y uno blanco por dentro. Así se ve igual de claro
+        // sobre un botón blanco, azul o verde (el celeste de antes se perdía contra el azul y el fondo claro).
+        public static void DibujarAnilloDeFoco(Graphics g, float ancho, float alto, float radio)
+        {
+            SmoothingMode anterior = g.SmoothingMode;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+
+            using (GraphicsPath exterior = RectanguloRedondeado(new RectangleF(1.5f, 1.5f, ancho - 3f, alto - 3f), radio + 1))
+            using (var oscuro = new Pen(Texto, 3f))
+                g.DrawPath(oscuro, exterior);
+
+            using (GraphicsPath interior = RectanguloRedondeado(new RectangleF(4f, 4f, ancho - 8f, alto - 8f), Math.Max(radio - 2, 1)))
+            using (var claro = new Pen(Color.White, 2f))
+                g.DrawPath(claro, interior);
+
+            g.SmoothingMode = anterior;
+        }
+
         public static Color Mezclar(Color a, Color b, float t)
         {
             return Color.FromArgb(
