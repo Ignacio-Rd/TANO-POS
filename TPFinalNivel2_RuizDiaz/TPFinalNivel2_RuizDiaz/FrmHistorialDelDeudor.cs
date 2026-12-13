@@ -29,13 +29,6 @@ namespace TPFinalNivel2_RuizDiaz
 
        
 
-        /*private void btnVerDetalle_Click(object sender, EventArgs e)
-        {
-            VerDetalleCompra formulario = new VerDetalleCompra();
-
-            formulario.ShowDialog();
-        }*/
-
         private void FrmHistorialDelDeudor_Load_1(object sender, EventArgs e)
         {
             ClienteNegocio negocio = new ClienteNegocio();

@@ -132,24 +132,6 @@ namespace TPFinalNivel2_RuizDiaz
                     return; // Salimos para evitar procesar el resto
                 }
 
-                // --- LÓGICA DE DETECCIÓN DE MULTIPLICADOR (*) ---
-                /* if (entrada.EndsWith("*"))
-                 {
-                     // Intentamos extraer el número antes del asterisco
-                     string parteNumerica = entrada.Substring(0, entrada.Length - 1);
-
-                     if (int.TryParse(parteNumerica, out int nuevaCantidad) && nuevaCantidad > 0)
-                     {
-                         cantidadA_Agregar = nuevaCantidad;
-                         lblAvisoCantidad.Text = $"X {cantidadA_Agregar}";
-                         lblAvisoCantidad.Visible = true;
-
-                         codigo_Producto.Clear();
-                         e.Handled = true;
-                         return; // Importante: Detenemos aquí, no buscamos producto
-                     }
-                 }*/
-
                 // --- PROCESAMIENTO NORMAL DE PRODUCTO ---
                 try
                 {

@@ -160,7 +160,7 @@
             this.BtnSoloCantidad.Name = "BtnSoloCantidad";
             this.BtnSoloCantidad.Size = new System.Drawing.Size(158, 23);
             this.BtnSoloCantidad.TabIndex = 9;
-            this.BtnSoloCantidad.Text = "CANCELAR INGRESO";
+            this.BtnSoloCantidad.Text = "LIMPIAR CAMPOS";
             this.BtnSoloCantidad.UseVisualStyleBackColor = false;
             this.BtnSoloCantidad.Visible = false;
             this.BtnSoloCantidad.Click += new System.EventHandler(this.btnCancelar_Click);
@@ -244,9 +244,9 @@
             this.button3.Name = "button3";
             this.button3.Size = new System.Drawing.Size(158, 23);
             this.button3.TabIndex = 20;
-            this.button3.Text = "CANCELAR INGRESO";
+            this.button3.Text = "LIMPIAR CAMPOS";
             this.button3.UseVisualStyleBackColor = false;
-            this.button3.Click += new System.EventHandler(this.button3_Click);
+            this.button3.Click += new System.EventHandler(this.btnCancelar_Click);
             // 
             // groupBox3
             // 
@@ -266,9 +266,9 @@
             this.button2.Name = "button2";
             this.button2.Size = new System.Drawing.Size(158, 23);
             this.button2.TabIndex = 19;
-            this.button2.Text = "CANCELAR INGRESO";
+            this.button2.Text = "LIMPIAR CAMPOS";
             this.button2.UseVisualStyleBackColor = false;
-            this.button2.Click += new System.EventHandler(this.button2_Click);
+            this.button2.Click += new System.EventHandler(this.btnCancelar_Click);
             // 
             // CboPrecioTeclado
             // 

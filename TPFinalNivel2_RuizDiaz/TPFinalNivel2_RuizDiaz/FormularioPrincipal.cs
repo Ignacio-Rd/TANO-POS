@@ -58,7 +58,7 @@ namespace TPFinalNivel2_RuizDiaz
         // Igual que antes: si ya hay una ventana de ingreso de mercadería abierta, se la trae al frente.
         private void AbrirIngresoDeMercaderia()
         {
-            PAGAR_A_PROVEEDOR existente = Application.OpenForms.OfType<PAGAR_A_PROVEEDOR>().FirstOrDefault();
+            RegistrarMercaderia existente = Application.OpenForms.OfType<RegistrarMercaderia>().FirstOrDefault();
 
             if (existente != null)
             {
@@ -68,7 +68,7 @@ namespace TPFinalNivel2_RuizDiaz
             }
             else
             {
-                new PAGAR_A_PROVEEDOR().Show();
+                new RegistrarMercaderia().Show();
             }
         }
     }
