@@ -108,6 +108,11 @@ namespace TPFinalNivel2_RuizDiaz
 
                 this.Close(); // ← cierra el formulario al terminar
             }
+            catch (InvalidOperationException ex)
+            {
+                // Nombre repetido o vacío: es un dato a corregir, no un fallo del sistema.
+                MessageBox.Show(ex.Message, "Atención", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
             catch (Exception ex)
             {
                 MessageBox.Show("Error: " + ex.Message, "Error",

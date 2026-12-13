@@ -55,8 +55,45 @@ namespace Negocio_
 
         }
 
+        // Dos métodos con el mismo nombre confunden al sistema (los ids se buscan por nombre en ventas, caja y fiados):
+        // se compara sin importar mayúsculas ni espacios de los costados.
+        private static string NombreLimpio(string nombre)
+        {
+            string limpio = (nombre ?? string.Empty).Trim();
+            if (limpio.Length == 0)
+                throw new InvalidOperationException("El método de pago necesita un nombre.");
+            return limpio;
+        }
+
+        private bool ExisteOtroConEseNombre(string nombre, int idExcluido)
+        {
+            AccesoDATOS datos = new AccesoDATOS();
+            try
+            {
+                datos.SetearConsulta("SELECT COUNT(*) FROM metodos_de_pago WHERE UPPER(LTRIM(RTRIM(metodo_pago))) = UPPER(@nombre) AND id_metodo <> @id");
+                datos.setearParametro("@nombre", nombre);
+                datos.setearParametro("@id", idExcluido);
+                datos.EjecutarLectura();
+
+                return datos.Lector.Read() && Convert.ToInt32(datos.Lector[0]) > 0;
+            }
+            finally
+            {
+                datos.CerrarConexion();
+            }
+        }
+
+        private void ValidarNombreNoRepetido(string nombre, int idExcluido)
+        {
+            if (ExisteOtroConEseNombre(nombre, idExcluido))
+                throw new InvalidOperationException("Ya existe un método de pago llamado \"" + nombre + "\". Usá otro nombre o modificá el que ya existe.");
+        }
+
         public void modificarMetodoPago(int id_metodo, string metodo_pago, decimal porcentaje, decimal fondo_inicial)
         {
+            metodo_pago = NombreLimpio(metodo_pago);
+            ValidarNombreNoRepetido(metodo_pago, id_metodo);
+
             AccesoDATOS datos = new AccesoDATOS();
 
             try
@@ -83,12 +120,15 @@ namespace Negocio_
 
         public void agregarMetodopago(Metodo_de_pago nuevo)
         {
+            string nombre = NombreLimpio(nuevo.MetodoPago);
+            ValidarNombreNoRepetido(nombre, 0);
+
             AccesoDATOS datos = new AccesoDATOS();
 
             try
             {
                 datos.SetearConsulta("INSERT INTO metodos_de_pago (metodo_pago, porcentaje, fondo_inicial) VALUES (@metodo_pago, @porcentaje, @fondo_inicial)");
-                datos.setearParametro("@metodo_pago", nuevo.MetodoPago);
+                datos.setearParametro("@metodo_pago", nombre);
                 datos.setearParametro("@porcentaje", nuevo.porcentaje);
                 datos.setearParametro("@fondo_inicial", nuevo.FondoInicial);
                 

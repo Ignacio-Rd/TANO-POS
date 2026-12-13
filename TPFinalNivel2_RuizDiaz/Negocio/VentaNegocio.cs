@@ -277,71 +277,51 @@ namespace Negocio_
             catch (Exception) { throw; }
             finally { datos.CerrarConexion(); }
         }
+        // Lo realmente cobrado en el día: ventas que NO son fiado + cobros de deudas. Es el mismo criterio del historial de
+        // ventas y del cierre de caja (una venta fiada todavía no es plata en la caja: entra recién cuando el cliente la paga).
         public decimal TotalDia(DateTime Fecha)
         {
+            DateTime inicio = Fecha.Date;
+            return TotalCobrado(inicio, inicio.AddDays(1));
+        }
+
+        // Mismo criterio que TotalDia, entre dos momentos (incluye 'hasta' hasta el último segundo indicado).
+        public decimal TotalPorRango(DateTime desde, DateTime hasta)
+        {
+            return TotalCobrado(desde, hasta.AddSeconds(1));
+        }
+
+        // Suma lo cobrado en [inicio, finExclusivo).
+        private decimal TotalCobrado(DateTime inicio, DateTime finExclusivo)
+        {
             AccesoDATOS datos = new AccesoDATOS();
-            decimal total = 0; // 1. Inicializamos en 0 por defecto
 
             try
             {
-                // Usamos parámetros para evitar SQL Injection
-                datos.SetearConsulta("SELECT SUM(total) AS TotalRecaudado FROM ventas WHERE CAST(fecha AS DATE) = @FechaSeleccionada");
-                datos.setearParametro("@FechaSeleccionada", Fecha.Date); // Usamos .Date para asegurar solo la fecha
+                datos.SetearConsulta(@"
+                    SELECT
+                      ISNULL((SELECT SUM(V.Total)
+                              FROM Ventas V
+                              INNER JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo
+                              WHERE V.Fecha >= @inicio AND V.Fecha < @fin AND M.metodo_pago <> 'FIADO'), 0)
+                      +
+                      ISNULL((SELECT SUM(P.Monto)
+                              FROM PAGOS_DEUDORES P
+                              WHERE P.Fecha >= @inicio AND P.Fecha < @fin), 0) AS TotalRecaudado");
+                datos.setearParametro("@inicio", inicio);
+                datos.setearParametro("@fin", finExclusivo);
                 datos.EjecutarLectura();
 
-                if (datos.Lector.Read())
-                {
-                    // 2. Verificamos si el resultado del SUM no es nulo
-                    if (datos.Lector["TotalRecaudado"] != DBNull.Value)
-                    {
-                        total = Convert.ToDecimal(datos.Lector["TotalRecaudado"]);
-                    }
-                }
+                if (datos.Lector.Read() && datos.Lector["TotalRecaudado"] != DBNull.Value)
+                    return Convert.ToDecimal(datos.Lector["TotalRecaudado"]);
 
-                return total;
-            }
-            catch (Exception)
-            {
-                // Se relanza sin perder el lugar original del error.
-                throw;
+                return 0;
             }
             finally
             {
                 datos.CerrarConexion();
             }
         }
-
-        public decimal TotalPorRango(DateTime desde, DateTime hasta)
-        {
-            AccesoDATOS datos = new AccesoDATOS();
-
-            try
-            {
-               string consulta = "SELECT ISNULL(SUM(Total), 0) FROM ventas WHERE fecha >= @inicio AND fecha <= @fin";
-               datos.SetearConsulta(consulta);
-               datos.setearParametro("@inicio", desde);
-               datos.setearParametro("@fin", hasta);
-
-                datos.EjecutarLectura();
-
-                if (datos.Lector.Read())
-                {
-                    return (decimal)datos.Lector[0];
-                }
-
-                return 0;
-
-
-            }
-            catch (Exception)
-            {
-
-                throw;
-            }
-
-            finally { datos.CerrarConexion();  }
-        }
-
     }
 }
 

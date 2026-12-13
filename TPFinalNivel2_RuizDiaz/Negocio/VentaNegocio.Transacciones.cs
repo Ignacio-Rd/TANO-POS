@@ -66,6 +66,16 @@ namespace Negocio_
         public decimal Total { get; set; }
     }
 
+    // Un producto del carrito para el que no alcanza el stock registrado (se usa para avisar ANTES de cobrar).
+    public class StockFaltante
+    {
+        public int IdArticulo { get; set; }
+        public string Codigo { get; set; }
+        public string Nombre { get; set; }
+        public int Pedido { get; set; }
+        public int Disponible { get; set; }
+    }
+
     public class ResultadoEliminacion
     {
         public int IdAuditoria { get; set; }
@@ -78,6 +88,53 @@ namespace Negocio_
     public partial class VentaNegocio
     {
         private const int LargoMinimoMotivo = 3;
+
+        // Productos del carrito (una entrada por unidad) cuyo stock registrado no alcanza para lo que se quiere vender.
+        // No bloquea nada: sirve para avisarle al cajero antes de cobrar. La lista vacía significa que alcanza para todo.
+        public List<StockFaltante> ControlarStock(IEnumerable<Articulos> carrito)
+        {
+            var faltantes = new List<StockFaltante>();
+            if (carrito == null)
+                return faltantes;
+
+            var grupos = carrito.Where(a => a != null && a.Id > 0)
+                                .GroupBy(a => a.Id)
+                                .Select(g => new { IdArticulo = g.Key, Cantidad = g.Count() })
+                                .ToList();
+            if (grupos.Count == 0)
+                return faltantes;
+
+            using (var conexion = new SqlConnection(ConexionConfig.Cadena))
+            {
+                conexion.Open();
+                foreach (var grupo in grupos)
+                {
+                    using (var cmd = new SqlCommand("SELECT Codigo, Nombre, Stock FROM ARTICULOS WHERE Id = @id", conexion))
+                    {
+                        cmd.Parameters.AddWithValue("@id", grupo.IdArticulo);
+                        using (var lector = cmd.ExecuteReader())
+                        {
+                            if (!lector.Read())
+                                continue;
+
+                            int disponible = lector["Stock"] == DBNull.Value ? 0 : Convert.ToInt32(lector["Stock"]);
+                            if (grupo.Cantidad > disponible)
+                            {
+                                faltantes.Add(new StockFaltante
+                                {
+                                    IdArticulo = grupo.IdArticulo,
+                                    Codigo = lector["Codigo"] as string ?? string.Empty,
+                                    Nombre = lector["Nombre"] as string ?? string.Empty,
+                                    Pedido = grupo.Cantidad,
+                                    Disponible = disponible
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            return faltantes;
+        }
 
         // Guarda la venta completa: encabezado, líneas, descuento de stock, método de pago y (si es fiado) el detalle del deudor.
         // Todo o nada. Reemplaza a la secuencia Agregar_venta + Descontar_Stock + Agregar_Venta_Producto (+ GuardarDetalleFiado),
