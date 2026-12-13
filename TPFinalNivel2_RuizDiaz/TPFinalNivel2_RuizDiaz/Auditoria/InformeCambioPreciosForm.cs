@@ -91,6 +91,7 @@ namespace TPFinalNivel2_RuizDiaz.Auditoria
                 case "CIFRA_VENTA": return "$" + v + " solo a venta";
                 case "PORC_COSTO": return v + "% solo a costo";
                 case "CIFRA_COSTO": return "$" + v + " solo a costo";
+                case "MODIFICACION": return "modificado a mano (precio y/o costo)";
                 default: return tipo + " " + v;
             }
         }

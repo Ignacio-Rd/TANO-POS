@@ -85,6 +85,58 @@ namespace Negocios
 
         }
 
+        // Un artículo con TODOS sus datos (marca y rubro con su id), listo para abrir en la pantalla de modificación.
+        // Devuelve una copia nueva leída de la base: se puede editar sin tocar lo que ya hay cargado en otra pantalla.
+        // Null si no existe.
+        public Articulos ObtenerCompletoPorCodigo(string codigo)
+        {
+            if (string.IsNullOrWhiteSpace(codigo))
+                return null;
+
+            return LeerArticuloCompleto("A.Codigo = @valor", codigo.Trim());
+        }
+
+        public Articulos ObtenerCompletoPorId(int id)
+        {
+            return LeerArticuloCompleto("A.Id = @valor", id);
+        }
+
+        private Articulos LeerArticuloCompleto(string condicion, object valor)
+        {
+            AccesoDATOS datos = new AccesoDATOS();
+            try
+            {
+                datos.SetearConsulta(
+                    "SELECT A.Id, A.Codigo, A.Nombre, A.Descripcion, A.ImagenUrl, A.Precio, A.PrecioCosto, A.Stock, " +
+                    "A.IdMarca, M.Descripcion AS Marca, A.IdCategoria, C.Descripcion AS Tipo " +
+                    "FROM ARTICULOS A INNER JOIN MARCAS M ON A.IdMarca = M.Id INNER JOIN CATEGORIAS C ON A.IdCategoria = C.Id " +
+                    "WHERE " + condicion);
+                datos.setearParametro("@valor", valor);
+                datos.EjecutarLectura();
+
+                if (!datos.Lector.Read())
+                    return null;
+
+                Articulos articulo = new Articulos();
+                articulo.Id = (int)datos.Lector["Id"];
+                articulo.codigo = (string)datos.Lector["Codigo"];
+                articulo.Nombre = (string)datos.Lector["Nombre"];
+                articulo.Descripcion = datos.Lector["Descripcion"] as string ?? string.Empty;
+                if (!(datos.Lector["ImagenUrl"] is DBNull))
+                    articulo.URL = (string)datos.Lector["ImagenUrl"];
+                articulo.Precio = Math.Round(Convert.ToDecimal(datos.Lector["Precio"]), 2, MidpointRounding.AwayFromZero);
+                articulo.PrecioCosto = Math.Round(Convert.ToDecimal(datos.Lector["PrecioCosto"]), 2, MidpointRounding.AwayFromZero);
+                articulo.Stock = (int)datos.Lector["Stock"];
+                articulo.Marca = new Marca { Id = (int)datos.Lector["IdMarca"], Descripcion = (string)datos.Lector["Marca"] };
+                articulo.Categoria = new categoria { Id = (int)datos.Lector["IdCategoria"], Descripcion = (string)datos.Lector["Tipo"] };
+                return articulo;
+            }
+            finally
+            {
+                datos.CerrarConexion();
+            }
+        }
+
         public decimal ObtenerPrecioPorId(int id)
         {
             AccesoDATOS datos = new AccesoDATOS();
@@ -277,6 +329,9 @@ namespace Negocios
         }
 
 
+        // TipoAjuste con que queda en el historial un cambio de precio hecho a mano sobre un solo artículo.
+        public const string TipoAjusteModificacion = "MODIFICACION";
+
         public void Modificar(Articulos modificar)
         {
             AccesoDATOS datos = new AccesoDATOS();
@@ -286,9 +341,29 @@ namespace Negocios
                 if (modificar.Marca == null || modificar.Categoria == null)
                     throw new Exception("La Marca o Categoría no son válidas.");
 
-                datos.SetearConsulta("update ARTICULOS set Codigo = @codigo, Nombre = @nombre, Descripcion = @descripcion, IdMarca = @idmarca, IdCategoria = @idcategoria, Precio = @precio, Stock = @stock, PrecioCosto = @Preciocosto where id = @id");
+                // Todo en una transacción. Si cambia el precio de venta o el costo, el cambio también queda en el historial de
+                // cambios de precios (el mismo que el de los aumentos por rubro / marca / producto), con lo de antes y lo de después:
+                // así aparece en "Último cambio de precios" y se puede deshacer. Si el stock, el nombre, etc. cambian pero
+                // los precios no, no se registra nada. (Si la base todavía no tiene las tablas del historial, solo se guarda el artículo.)
+                datos.SetearConsulta(
+                    "SET XACT_ABORT ON; BEGIN TRANSACTION; " +
+                    "DECLARE @precioAntes decimal(18,2), @costoAntes decimal(18,2); " +
+                    "SELECT @precioAntes = ISNULL(Precio, 0), @costoAntes = ISNULL(PrecioCosto, 0) FROM ARTICULOS WITH (UPDLOCK) WHERE Id = @id; " +
+                    "UPDATE ARTICULOS SET Codigo = @codigo, Nombre = @nombre, Descripcion = @descripcion, IdMarca = @idmarca, IdCategoria = @idcategoria, Precio = @precio, Stock = @stock, PrecioCosto = @Preciocosto WHERE Id = @id; " +
+                    "IF @@ROWCOUNT > 0 AND @precioAntes IS NOT NULL AND (@precioAntes <> @precio OR @costoAntes <> @Preciocosto) " +
+                    "AND OBJECT_ID(N'dbo.AJUSTES_PRECIOS', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.AJUSTES_PRECIOS_DETALLE', N'U') IS NOT NULL " +
+                    "BEGIN " +
+                    "DECLARE @idAjuste int; " +
+                    "INSERT INTO AJUSTES_PRECIOS (Usuario, Alcance, TipoAjuste, Valor, Excepciones) VALUES (@usuario, @alcance, '" + TipoAjusteModificacion + "', 0, NULL); " +
+                    "SET @idAjuste = SCOPE_IDENTITY(); " +
+                    "INSERT INTO AJUSTES_PRECIOS_DETALLE (IdAjuste, IdArticulo, Codigo, Nombre, CostoAntes, CostoDespues, PrecioAntes, PrecioDespues) " +
+                    "VALUES (@idAjuste, @id, LEFT(@codigo, 50), LEFT(@nombre, 100), @costoAntes, @Preciocosto, @precioAntes, @precio); " +
+                    "END; " +
+                    "COMMIT TRANSACTION;");
 
-                // ... (tus setearParametro actuales están bien) ...
+                string alcance = "Producto: " + modificar.codigo + " - " + modificar.Nombre;
+                datos.setearParametro("@usuario", Environment.UserName);
+                datos.setearParametro("@alcance", alcance.Length > 200 ? alcance.Substring(0, 200) : alcance);
                 datos.setearParametro("@codigo", modificar.codigo);
                 datos.setearParametro("@nombre", modificar.Nombre);
                 datos.setearParametro("@descripcion", modificar.Descripcion);

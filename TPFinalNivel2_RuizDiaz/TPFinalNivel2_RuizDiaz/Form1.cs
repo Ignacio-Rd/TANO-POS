@@ -46,7 +46,8 @@ namespace TPFinalNivel2_RuizDiaz
                 Name = "BtnUltimoCambioPrecios",
                 Text = "ÚLTIMO CAMBIO DE PRECIOS",
                 Size = new Size(230, txtFiltro.Height),
-                Location = new Point(txtFiltro.Right + 12 + 120 + 8, txtFiltro.Top),
+                // Arriba del filtro, en la zona libre de la izquierda: al costado del filtro se superponía con el combo de rubro.
+                Location = new Point(label1.Left, txtFiltro.Top - txtFiltro.Height - 24),
                 TabIndex = 92
             };
             btnUltimoCambio.Click += (s, e) => VerUltimoCambioDePrecios();

@@ -503,6 +503,7 @@ namespace TPFinalNivel2_RuizDiaz
             AgregarAtajo(lista, "5 *", "Cantidad antes del código");
             AgregarAtajo(lista, "↑ ↓   Supr", "Elegir y quitar un artículo");
             AgregarAtajo(lista, "←  →", "Cambiar la forma de pago");
+            AgregarAtajo(lista, "Ctrl+M", "Modificar un artículo (elegido o por código)");
             AgregarAtajo(lista, "Ctrl+F   Esc", "Fiados   /   salir de la venta");
 
             tarjeta.Controls.Add(lista);
