@@ -74,10 +74,10 @@ namespace Negocios
 
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
 
 
@@ -262,10 +262,10 @@ namespace Negocios
 
                 datos.EjecutarAccion();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
 
             finally
@@ -301,7 +301,7 @@ namespace Negocios
 
                 datos.EjecutarAccion();
             }
-            catch (Exception ex) { throw ex; }
+            catch (Exception) { throw; }
         }
 
         // Los precios se guardan siempre con 2 decimales (la columna es money y admitía 4).
@@ -321,7 +321,7 @@ namespace Negocios
                 datos.setearParametro("@codigo", codigo);
                 datos.EjecutarAccion();
             }
-            catch (Exception ex) { throw ex; }
+            catch (Exception) { throw; }
         }
 
 
@@ -445,9 +445,9 @@ namespace Negocios
                 datos.EjecutarAccion();
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
 
 
@@ -507,10 +507,10 @@ namespace Negocios
 
             }
 
-            catch (Exception EX)
+            catch (Exception)
             {
 
-                throw EX;
+                throw;
             }
 
             finally { datos.CerrarConexion(); }
@@ -536,7 +536,7 @@ namespace Negocios
 
                 return descontado;
             }
-            catch (Exception ex) { throw ex; }
+            catch (Exception) { throw; }
             finally { datos.CerrarConexion(); }
         }
 
@@ -551,9 +551,9 @@ namespace Negocios
                 datos.setearParametro("@codigo", producto);
                 datos.EjecutarAccion();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -615,10 +615,10 @@ namespace Negocios
 
             }
 
-            catch (Exception EX)
+            catch (Exception)
             {
 
-                throw EX;
+                throw;
             }
 
         }
@@ -691,9 +691,9 @@ namespace Negocios
 
                 return lista;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -739,9 +739,9 @@ namespace Negocios
 
                 return lista;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -817,9 +817,9 @@ namespace Negocios
 
                 datos.EjecutarAccion();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
         }
 

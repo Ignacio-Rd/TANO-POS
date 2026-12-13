@@ -64,10 +64,10 @@ namespace Negocios
 
                 datos.EjecutarAccion();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
 
             finally
@@ -90,12 +90,12 @@ namespace Negocios
                 datos.EjecutarAccion();
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
 
 
-                throw ex;
+                throw;
             }
         }
 
@@ -119,10 +119,10 @@ namespace Negocios
 
                 datos.EjecutarAccion();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
 
 

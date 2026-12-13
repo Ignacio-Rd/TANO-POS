@@ -49,10 +49,10 @@ namespace Negocio_
 
             }
 
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
             finally
             {
@@ -533,9 +533,9 @@ AND (
 
                 return informe;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {

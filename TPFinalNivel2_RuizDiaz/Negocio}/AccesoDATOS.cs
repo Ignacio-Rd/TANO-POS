@@ -56,10 +56,11 @@ namespace Negocios
                 // El resultado contendrá el ID devuelto por SCOPE_IDENTITY()
                 return resultado;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
                 // Si hay un error, lanzamos la excepción para que sea manejada arriba.
-                throw ex;
+                // "throw;" y no "throw ex;": así se conserva el lugar original del error (la pila de llamadas).
+                throw;
             }
             finally
             {
@@ -93,10 +94,10 @@ namespace Negocios
                 lector = comando.ExecuteReader();
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
         }
 
@@ -142,9 +143,9 @@ namespace Negocios
                 comando.ExecuteNonQuery();
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -166,10 +167,10 @@ namespace Negocios
 
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
             finally
             {

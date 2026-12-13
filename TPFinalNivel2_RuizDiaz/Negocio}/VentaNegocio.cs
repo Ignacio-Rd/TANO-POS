@@ -44,10 +44,10 @@ namespace Negocio_
 
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
             finally
             {
@@ -85,9 +85,9 @@ namespace Negocio_
 
                 return 0; // Retorna 0 si no se pudo obtener el ID
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             // El 'finally' ya no es necesario aquí si EjecutarScalar lo maneja internamente.
         }
@@ -113,9 +113,9 @@ namespace Negocio_
 
                 datos.EjecutarAccion();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -207,7 +207,7 @@ namespace Negocio_
             }
 
 
-            catch (Exception ex) { throw ex; }
+            catch (Exception) { throw; }
             finally { datos.CerrarConexion(); }
         }
         
@@ -275,7 +275,7 @@ namespace Negocio_
 
                 return lista;
             }
-            catch (Exception ex) { throw ex; }
+            catch (Exception) { throw; }
             finally { datos.CerrarConexion(); }
         }
         public decimal TotalDia(DateTime Fecha)
@@ -301,10 +301,10 @@ namespace Negocio_
 
                 return total;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                // Aquí podrías loguear el error antes de lanzarlo
-                throw ex;
+                // Se relanza sin perder el lugar original del error.
+                throw;
             }
             finally
             {
@@ -328,9 +328,9 @@ namespace Negocio_
                 object resultado = datos.EjecutarScalar();
                 return Convert.ToInt32(resultado);
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
         }
 

@@ -284,7 +284,7 @@ WHERE CONVERT(DATE, D.Fecha) = @fecha");
 
                
             }
-            catch (Exception ex) { throw ex; }
+            catch (Exception) { throw; }
             finally { datos.CerrarConexion(); }
         }
 

@@ -72,10 +72,10 @@ namespace Negocio_
                 datos.EjecutarAccion();
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
 
            
@@ -96,10 +96,10 @@ namespace Negocio_
                 datos.EjecutarAccion();
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
 
         }
@@ -120,10 +120,10 @@ namespace Negocio_
 
                 datos.EjecutarAccion();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
         }
 
@@ -165,10 +165,10 @@ namespace Negocio_
 
                 return porcentaje;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                // Es buena práctica loguear el error o lanzarlo
-                throw ex;
+                // Se relanza sin perder el lugar original del error.
+                throw;
             }
             finally
             {

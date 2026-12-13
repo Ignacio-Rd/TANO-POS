@@ -42,9 +42,9 @@ namespace Negocio_
 
                 return lista;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -76,7 +76,7 @@ namespace Negocio_
 
                 return resultado != null && resultado != DBNull.Value ? Convert.ToDecimal(resultado) : 0;
             }
-            catch (Exception ex) { throw ex; }
+            catch (Exception) { throw; }
             finally { datos.CerrarConexion(); }
         }
 
@@ -121,9 +121,9 @@ namespace Negocio_
 
                 return lista;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -156,7 +156,7 @@ namespace Negocio_
                 if (datos.EjecutarAccion() != 1)
                     throw new InvalidOperationException("El monto del cobro es mayor a lo que el cliente debe. No se registró nada.");
             }
-            catch (Exception ex) { throw ex; }
+            catch (Exception) { throw; }
             finally { datos.CerrarConexion(); }
         }
 
@@ -171,9 +171,9 @@ namespace Negocio_
 
                 datos.EjecutarAccion();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -203,9 +203,9 @@ namespace Negocio_
 
                 return lista;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -245,9 +245,9 @@ namespace Negocio_
                 }
                 return lista;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -375,7 +375,7 @@ namespace Negocio_
                 datos.setearParametro("@id", idCompra);
                 datos.EjecutarAccion();
             }
-            catch (Exception ex) { throw ex; }
+            catch (Exception) { throw; }
             finally { datos.CerrarConexion(); }
         }
     }

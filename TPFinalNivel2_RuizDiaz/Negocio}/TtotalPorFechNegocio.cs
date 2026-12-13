@@ -93,9 +93,9 @@ namespace Negocio_
                 }
                 return total;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -130,10 +130,10 @@ namespace Negocio_
 
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
             finally
             {

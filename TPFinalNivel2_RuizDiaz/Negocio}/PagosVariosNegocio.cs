@@ -33,10 +33,10 @@ namespace Negocio_
 
                 return lista;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
 
             finally { datos.CerrarConexion(); }
@@ -81,10 +81,10 @@ namespace Negocio_
 
                 return lista;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
 
-                throw ex;
+                throw;
             }
 
             finally { datos.CerrarConexion(); }

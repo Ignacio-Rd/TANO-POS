@@ -61,9 +61,9 @@ namespace TPFinalNivel2_RuizDiaz
                 dgv_metodopago.Columns["id"].Visible = false;
                 FormatearFondo();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
                
             }
         }
@@ -136,9 +136,9 @@ namespace TPFinalNivel2_RuizDiaz
 
 
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
 
             }
         }

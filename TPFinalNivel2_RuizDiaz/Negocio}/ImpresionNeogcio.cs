@@ -28,9 +28,9 @@ namespace Negocio_
 
                 return "Microsoft Print to PDF"; // Valor por defecto si no hay nada
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
@@ -47,9 +47,9 @@ namespace Negocio_
                 datos.setearParametro("@nombre", nombre);
                 datos.EjecutarAccion();
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                throw ex;
+                throw;
             }
             finally
             {
