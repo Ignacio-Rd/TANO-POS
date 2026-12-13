@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Dominio;
 using Negocios;
 using Negocio_;
+using TPFinalNivel2_RuizDiaz.Infraestructura;
 
 namespace TPFinalNivel2_RuizDiaz
 {
@@ -142,7 +143,8 @@ namespace TPFinalNivel2_RuizDiaz
             {
                 var cbxselect = groupBox1.Controls.OfType<RadioButton>().FirstOrDefault(r => r.Checked);
                 string tipo = cbxselect.Tag.ToString();
-                decimal valor = decimal.Parse(TxtPorcentajeyocifra.Text);
+                // Se lee igual que se validó (con coma o punto); CampoValido ya garantizó que es un número.
+                LectorNumerico.TryDecimal(TxtPorcentajeyocifra.Text, out decimal valor);
 
                 if (MessageBox.Show("¿Estás seguro?", "Confirmar", MessageBoxButtons.YesNo) == DialogResult.No) return;
 
@@ -240,7 +242,7 @@ namespace TPFinalNivel2_RuizDiaz
 
             errorProvider1.Clear();
 
-            if (!decimal.TryParse(TxtPorcentajeyocifra.Text, out decimal cant))
+            if (!LectorNumerico.TryDecimal(TxtPorcentajeyocifra.Text, out decimal cant) || Math.Abs(cant) > LectorNumerico.MontoMaximo)
             {
                 errorProvider1.SetError(TxtPorcentajeyocifra, "Porcentaje O cifra invalidos");
                 EsValido = false;

@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Negocios;
 using Negocio_;
 using Dominio;
+using TPFinalNivel2_RuizDiaz.Infraestructura;
 
 namespace TPFinalNivel2_RuizDiaz
 {
@@ -73,7 +74,7 @@ namespace TPFinalNivel2_RuizDiaz
             PagosVariosNegocio negocio = new PagosVariosNegocio();
             // Validar monto
             decimal monto;
-            if (!decimal.TryParse(txtMonto.Text, out monto) || monto <= 0)
+            if (!LectorNumerico.TryMonto(txtMonto.Text, out monto))
             {
                 MessageBox.Show("Ingrese un monto válido.", "Atención",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning);

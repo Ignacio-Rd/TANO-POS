@@ -12,6 +12,7 @@ using Dominio;
 using System.IO;
 using System.Configuration;
 using Negocio_;
+using TPFinalNivel2_RuizDiaz.Infraestructura;
 
 namespace TPFinalNivel2_RuizDiaz
 {
@@ -65,9 +66,9 @@ namespace TPFinalNivel2_RuizDiaz
             ArticuloNegocio negocio = new ArticuloNegocio();
             try
             {
-                if (!CamposValidos())
+                if (!CamposValidos(out decimal precio, out decimal precioCosto, out int stock))
                 {
-                    MessageBox.Show("Complete todos los campos requeridos.");
+                    MessageBox.Show("Complete todos los campos requeridos. Los precios deben ser mayores a 0 y el stock un número entero.");
                     return;
                 }
 
@@ -89,9 +90,9 @@ namespace TPFinalNivel2_RuizDiaz
                 articulo.codigo = txtCodigo.Text;
                 articulo.Nombre = txtNombre.Text;
                 articulo.Descripcion = txtDescripcion.Text;
-                articulo.Precio = Math.Round(decimal.Parse(txtPrecio.Text), 2, MidpointRounding.AwayFromZero);
-                articulo.PrecioCosto = Math.Round(decimal.Parse(PrecioCostoTxt.Text), 2, MidpointRounding.AwayFromZero);
-                articulo.Stock = int.Parse(txtStock.Text);
+                articulo.Precio = Math.Round(precio, 2, MidpointRounding.AwayFromZero);
+                articulo.PrecioCosto = Math.Round(precioCosto, 2, MidpointRounding.AwayFromZero);
+                articulo.Stock = stock;
 
                 // --- EL PUNTO CRÍTICO: ASIGNAR LOS OBJETOS DE LOS COMBOS ---
                 // Debemos castear el SelectedItem al objeto correspondiente
@@ -193,7 +194,8 @@ namespace TPFinalNivel2_RuizDiaz
             PrecioCostoTxt.BackColor = SystemColors.Window;
         }
 
-        private bool CamposValidos()
+        // Valida el formulario y devuelve ya leídos los números: así se leen una sola vez y de la misma forma en que se validaron.
+        private bool CamposValidos(out decimal precio, out decimal precioCosto, out int stock)
         {
             bool camposValidos = true;
 
@@ -216,8 +218,8 @@ namespace TPFinalNivel2_RuizDiaz
                 camposValidos = false;
             }
 
-            // Validación numérica con TryParse
-            if (!decimal.TryParse(txtPrecio.Text, out decimal precio) || precio <= 0)
+            // Validación numérica (acepta "10,50" y "10.50", y rechaza texto, negativos y cero)
+            if (!LectorNumerico.TryMonto(txtPrecio.Text, out precio))
             {
                 txtPrecio.BackColor = Color.Firebrick;
                 camposValidos = false;
@@ -237,13 +239,13 @@ namespace TPFinalNivel2_RuizDiaz
                 camposValidos = false;
             }
 
-            if (string.IsNullOrWhiteSpace(txtStock.Text) || !txtStock.Text.All(char.IsDigit))
+            if (!LectorNumerico.TryEntero(txtStock.Text, out stock))
             {
                 txtStock.BackColor = Color.Firebrick;
                 camposValidos = false;
             }
 
-            if (!decimal.TryParse(PrecioCostoTxt.Text, out decimal PrecioCosto) || PrecioCosto <= 0)
+            if (!LectorNumerico.TryMonto(PrecioCostoTxt.Text, out precioCosto))
             {
                 PrecioCostoTxt.BackColor = Color.Firebrick;
                 camposValidos = false;

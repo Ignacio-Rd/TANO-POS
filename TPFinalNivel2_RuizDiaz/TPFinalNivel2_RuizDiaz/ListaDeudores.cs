@@ -194,9 +194,8 @@ namespace TPFinalNivel2_RuizDiaz
                     string nombre = seleccionado.Nombre;
                     int id = seleccionado.Id;
 
-                    // Importante: Asegúrate que el nombre de la columna sea exacto al de tu grilla
-                    string saldoTexto = DgvDeudores.CurrentRow.Cells["Deuda Pendiente"].Value.ToString();
-                    decimal deudaActual = decimal.Parse(saldoTexto, System.Globalization.NumberStyles.Currency);
+                    // La celda guarda el decimal puro (el "$" es solo formato de pantalla): no se pasa por texto.
+                    decimal deudaActual = Convert.ToDecimal(DgvDeudores.CurrentRow.Cells["Deuda Pendiente"].Value);
 
                     frmCancelaroBajarDeuda formulario = new frmCancelaroBajarDeuda(nombre, deudaActual, id);
                     formulario.ShowDialog();

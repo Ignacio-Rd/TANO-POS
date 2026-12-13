@@ -160,102 +160,53 @@ namespace TPFinalNivel2_RuizDiaz
         private void btnFiltrarPorNombre_Click(object sender, EventArgs e)
         {
             PagoAProveedoresNegocio negocio = new PagoAProveedoresNegocio();
-            List<PagoAProveedores> listaFiltrada;
 
-            if (string.IsNullOrEmpty(cboProveedor.Text))
+            Proveedor elegido = cboProveedor.SelectedItem as Proveedor;
+            if (elegido == null)
             {
-                MessageBox.Show("no se seeccionó ningun proveedor");
-
+                MessageBox.Show("No se seleccionó ningún proveedor");
                 return;
             }
-        
-            // Usamos .Text para obtener el nombre seleccionado en el combo
-            string nombreProveedor = cboProveedor.Text;
 
-            if (!rdbFiltrarNombreFechHora.Checked)
+            // Todo se busca por el ID del proveedor: el nombre puede repetirse y mezclaría compras y deuda de distintos proveedores.
+            idProveedor = elegido.Id;
+            nombreProveedorEnviar = elegido.Nombre;
+
+            bool conFecha = rdbFiltrarNombreFechHora.Checked;
+            DateTime fechaseleccionada = DtpFiltro.Value.Date;
+
+            List<PagoAProveedores> listaFiltrada = conFecha
+                ? negocio.buscarPorProveedorYFecha(fechaseleccionada, idProveedor)
+                : negocio.buscarSoloPorProveedor(idProveedor);
+
+            decimal deuda = negocio.obtenerDeudaProveedor(idProveedor);
+            deudaEnviar = deuda;
+
+            lblDeuda.Text = "$ " + deuda.ToString("N2") + " A:" + elegido.Nombre;
+            lblDeuda.ForeColor = deuda > 0 ? Color.Red : Color.Green;
+
+            if (listaFiltrada == null || listaFiltrada.Count == 0)
             {
-                listaFiltrada = negocio.buscarSoloPorNombre(nombreProveedor);
-
-                nombreProveedorEnviar = nombreProveedor;
-               
-            }
-            else
-            {
-                DateTime fechaseleccionada = DtpFiltro.Value.Date;
-                listaFiltrada = negocio.buscarPorNombreYFecha(fechaseleccionada, nombreProveedor);
-                nombreProveedorEnviar = nombreProveedor;
-            }
-
-            // 2. Validar si la lista trajo resultados (se usa == y se cuenta el .Count)
-             if (listaFiltrada == null || listaFiltrada.Count == 0)
-    {
-        MessageBox.Show("No se encontraron registros para la selección actual.");
-        
-        // Opcional: Limpiar la grilla si no hay resultados
-        DgvVentas.DataSource = null;
-
-                decimal deuda1 = negocio.obtenerDeudaProveedor(nombreProveedor);
-
-                // Supongamos que tu label se llama lblDeuda
-                lblDeuda.Text = "$ " + deuda1.ToString("N2") + " A:" + nombreProveedor;
-
-                // Opcional: Cambiar el color si hay deuda o no
-                lblDeuda.ForeColor = deuda1 > 0 ? Color.Red : Color.Green;
-
+                MessageBox.Show("No se encontraron registros para la selección actual.");
+                DgvVentas.DataSource = null;
                 return;
-    }
+            }
 
-            // 3. Cargar la grilla
             DgvVentas.DataSource = listaFiltrada;
             OcultarColumnas();
 
-            // 2. NUEVO: Calcular y mostrar la deuda en el Label
-            decimal deuda = negocio.obtenerDeudaProveedor(nombreProveedor);
-
-            deudaEnviar = deuda;
-
-            // Supongamos que tu label se llama lblDeuda
-            lblDeuda.Text = "$ " + deuda.ToString("N2") + " A:" + nombreProveedor;
-
-            // Opcional: Cambiar el color si hay deuda o no
-            lblDeuda.ForeColor = deuda > 0 ? Color.Red : Color.Green;
-
             btnBajarDeuda.Visible = true;
 
-            if(rdbFiltrarNombreFechHora.Checked == false)
-            {
-                List<PagoAProveedores> listadepago = new List<PagoAProveedores>();
+            dgvPagos.DataSource = conFecha
+                ? negocio.ListaPagosAProveedoresPorFecha(idProveedor, fechaseleccionada)
+                : negocio.ListaPagosAProveedores(idProveedor);
 
-                int idProveedor = negocio.BuscarIdPorNombre(cboProveedor.Text);
-
-                listadepago = negocio.ListaPagosAProveedores(idProveedor);
-
-                dgvPagos.DataSource = listadepago;
-
-                ocultarColumnasPagos();
-            }
-
-            else {
-
-                DateTime fechaseleccionada = DtpFiltro.Value.Date;
-
-                List<PagoAProveedores> listadepago = new List<PagoAProveedores>();
-
-                int idProveedor = negocio.BuscarIdPorNombre(cboProveedor.Text);
-
-                listadepago = negocio.ListaPagosAProveedoresPorFecha(idProveedor, fechaseleccionada);
-
-                dgvPagos.DataSource = listadepago;
-
-                ocultarColumnasPagos();
-            }          
+            ocultarColumnasPagos();
         }
-
-     
 
         private void btnBajarDeuda_Click(object sender, EventArgs e)
         {
-            PagarAProveedor formulario = new PagarAProveedor(nombreProveedorEnviar, deudaEnviar);
+            PagarAProveedor formulario = new PagarAProveedor(idProveedor, nombreProveedorEnviar, deudaEnviar);
             formulario.ShowDialog();
             Limpiar();
 

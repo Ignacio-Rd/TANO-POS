@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Dominio;
 using Negocios;
 using Negocio_;
+using TPFinalNivel2_RuizDiaz.Infraestructura;
 
 namespace TPFinalNivel2_RuizDiaz
 {
@@ -51,9 +52,31 @@ namespace TPFinalNivel2_RuizDiaz
             {
                 MetodoDePagoNegocio negocio = new MetodoDePagoNegocio();
 
-                int idmetodo = negocio.IdDelMetodo(cboMetodoPago.Text);
+                if (string.IsNullOrWhiteSpace(cboMetodoPago.Text))
+                {
+                    MessageBox.Show("Seleccione el método de pago.", "Atención", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
 
-                decimal montoIngresado = decimal.Parse(txtMontoPago.Text);
+                if (!LectorNumerico.TryMonto(txtMontoPago.Text, out decimal montoIngresado))
+                {
+                    MessageBox.Show("Ingrese un monto válido mayor a 0.", "Atención", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    txtMontoPago.Focus();
+                    return;
+                }
+
+                // No se cobra más de lo que el cliente debe: el saldo no puede quedar en negativo.
+                // Se consulta la deuda actual (la que trajo la pantalla anterior pudo cambiar).
+                decimal deudaActual = new ClienteNegocio().ObtenerDeudaActual(idDeudor);
+                if (montoIngresado > deudaActual)
+                {
+                    MessageBox.Show($"El cliente debe {deudaActual:C}. No se puede cobrar un monto mayor ({montoIngresado:C}).",
+                                    "Atención", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    txtMontoPago.Focus();
+                    return;
+                }
+
+                int idmetodo = negocio.IdDelMetodo(cboMetodoPago.Text);
 
                 // Confirmación
                 if (MessageBox.Show($"¿Confirmar cobro de {montoIngresado:C}?", "Confirmar",
@@ -64,7 +87,7 @@ namespace TPFinalNivel2_RuizDiaz
                     // Registramos en la tabla nueva
                     negocio1.RegistrarPago(this.idDeudor, montoIngresado, idmetodo);
 
-                    decimal saldoNuevo = montoDeudor - montoIngresado;
+                    decimal saldoNuevo = deudaActual - montoIngresado;
                     MessageBox.Show($"Cobro exitoso.\nNuevo saldo de cliente: {saldoNuevo:C}");
 
                    /* negocio.SumarAlFondo(idmetodo, montoIngresado); */

@@ -336,77 +336,58 @@ WHERE CONVERT(DATE, D.Fecha) = @fecha");
             finally { datos.CerrarConexion(); }
         }
 
-        public int BuscarIdPorNombre(string nombre)
+        // Compras de un proveedor con lo que se pagó en cada una.
+        // Se busca por ID: el nombre no es único, y con dos proveedores del mismo nombre se mezclaban sus compras y su deuda.
+        public List<PagoAProveedores> buscarSoloPorProveedor(int idProveedor)
         {
-            AccesoDATOS datos = new AccesoDATOS();
-            int idP = 0;
-            try
-            {
-                datos.SetearConsulta("select id from Proveedores where Nombre = @nombre");
-                datos.setearParametro("@nombre", nombre);
-                datos.EjecutarLectura();
-                if (datos.Lector.Read())
-                {
-                    idP = (int)datos.Lector["id"];
-                }
-
-                return idP;
-            }
-
-            catch (Exception)
-            {
-
-                throw;
-            }
-            finally { datos.CerrarConexion(); }
-
-
-
-
+            return ComprasDelProveedor(idProveedor, null);
         }
 
-        public List<PagoAProveedores> buscarSoloPorNombre(string nombre)
+        public List<PagoAProveedores> buscarPorProveedorYFecha(DateTime fecha, int idProveedor)
+        {
+            return ComprasDelProveedor(idProveedor, fecha.Date);
+        }
+
+        private List<PagoAProveedores> ComprasDelProveedor(int idProveedor, DateTime? dia)
         {
             List<PagoAProveedores> list = new List<PagoAProveedores>();
             AccesoDATOS datos = new AccesoDATOS();
 
             try
             {
-                datos.SetearConsulta(@"SELECT D.Id AS Folio_Pago, P.Nombre AS Proveedor, C.Id AS Nro_Compra, 
-                    C.Fecha AS Fecha_Compra, C.TotalCompra AS Total_Compra, 
-                    D.Monto AS Monto_Pagado, D.Fecha AS Fecha_Pago, M.metodo_pago AS Metodo_Pago 
-                    FROM PAGOS_PROVEEDORES D 
-                    INNER JOIN PROVEEDORES P ON D.IdProveedor = P.Id 
-                    INNER JOIN COMPRAS C ON D.IdCompra = C.Id 
-                    LEFT JOIN metodos_de_pago M ON D.IdMetodoPago = M.id_metodo 
-                    WHERE P.Nombre = @nombre
+                datos.SetearConsulta(@"SELECT D.Id AS Folio_Pago, P.Nombre AS Proveedor, C.Id AS Nro_Compra,
+                    C.Fecha AS Fecha_Compra, C.TotalCompra AS Total_Compra,
+                    D.Monto AS Monto_Pagado, D.Fecha AS Fecha_Pago, M.metodo_pago AS Metodo_Pago
+                    FROM PAGOS_PROVEEDORES D
+                    INNER JOIN PROVEEDORES P ON D.IdProveedor = P.Id
+                    INNER JOIN COMPRAS C ON D.IdCompra = C.Id
+                    LEFT JOIN metodos_de_pago M ON D.IdMetodoPago = M.id_metodo
+                    WHERE P.Id = @idProveedor" +
+                    (dia.HasValue ? " AND CONVERT(DATE, D.Fecha) = @fecha" : "") + @"
                     ORDER BY D.Fecha DESC");
-                datos.setearParametro("@nombre", nombre);
+                datos.setearParametro("@idProveedor", idProveedor);
+                if (dia.HasValue)
+                    datos.setearParametro("@fecha", dia.Value);
                 datos.EjecutarLectura();
 
                 while (datos.Lector.Read())
                 {
                     PagoAProveedores aux = new PagoAProveedores();
 
-                    // 1. Usar "Folio_Pago" en lugar de "Id"
                     aux.Id = (int)datos.Lector["Folio_Pago"];
 
-                    // 2. Usar "Nro_Compra" para el ID de la compra
                     aux.Compra = new Compras();
                     aux.Compra.Id = (int)datos.Lector["Nro_Compra"];
+                    aux.Compra.Total = datos.Lector["Total_Compra"] == DBNull.Value
+                        ? 0
+                        : (decimal)datos.Lector["Total_Compra"];
 
-                    // 3. Usar "Proveedor" en lugar de "Nombre"
                     aux.NombreProveedor = new Proveedor();
                     aux.NombreProveedor.Nombre = (string)datos.Lector["Proveedor"];
 
-                    // 4. Usar "Monto_Pagado" y "Fecha_Pago"
-                    aux.Compra.Total = datos.Lector["Total_Compra"] == DBNull.Value
-       ? 0
-       : (decimal)datos.Lector["Total_Compra"];  // ← ACÁ
                     aux.Monto = (decimal)datos.Lector["Monto_Pagado"];
                     aux.Fecha = (DateTime)datos.Lector["Fecha_Pago"];
 
-                    // 5. Usar "Metodo_Pago" (el alias del SELECT)
                     aux.metodopago = new Metodo_de_pago();
                     aux.metodopago.MetodoPago = datos.Lector["Metodo_Pago"] != DBNull.Value
                         ? (string)datos.Lector["Metodo_Pago"]
@@ -417,97 +398,26 @@ WHERE CONVERT(DATE, D.Fecha) = @fecha");
 
                 return list;
             }
-            catch (Exception)
-            {
-
-                throw;
-            }
             finally { datos.CerrarConexion(); }
         }
 
-        public List<PagoAProveedores> buscarPorNombreYFecha(DateTime fecha, string nombre)
-        {
-            List<PagoAProveedores> list = new List<PagoAProveedores>();
-            AccesoDATOS datos = new AccesoDATOS();
-
-            try
-            {
-                datos.SetearConsulta(@"SELECT D.Id AS Folio_Pago, P.Nombre AS Proveedor, C.Id AS Nro_Compra, 
-                    C.Fecha AS Fecha_Compra, C.TotalCompra AS Total_Compra, 
-                    D.Monto AS Monto_Pagado, D.Fecha AS Fecha_Pago, M.metodo_pago AS Metodo_Pago 
-                    FROM PAGOS_PROVEEDORES D 
-                    INNER JOIN PROVEEDORES P ON D.IdProveedor = P.Id 
-                    INNER JOIN COMPRAS C ON D.IdCompra = C.Id 
-                    LEFT JOIN metodos_de_pago M ON D.IdMetodoPago = M.id_metodo 
-                    WHERE CONVERT(DATE, D.Fecha) = @fecha AND P.Nombre = @nombre
-                    ORDER BY D.Fecha DESC");
-                datos.setearParametro("@fecha", fecha.Date);
-                datos.setearParametro("@nombre", nombre);
-                datos.EjecutarLectura();
-
-                while (datos.Lector.Read())
-                {
-                    PagoAProveedores aux = new PagoAProveedores();
-
-                    // 1. Usar "Folio_Pago" en lugar de "Id"
-                    aux.Id = (int)datos.Lector["Folio_Pago"];
-
-                    // 2. Usar "Nro_Compra" para el ID de la compra
-                    aux.Compra = new Compras();
-                    aux.Compra.Id = (int)datos.Lector["Nro_Compra"];
-
-                    // 3. Usar "Proveedor" en lugar de "Nombre"
-                    aux.NombreProveedor = new Proveedor();
-                    aux.NombreProveedor.Nombre = (string)datos.Lector["Proveedor"];
-
-                    // 4. Usar "Monto_Pagado" y "Fecha_Pago"
-                    aux.Compra.Total = datos.Lector["Total_Compra"] == DBNull.Value
-        ? 0
-        : (decimal)datos.Lector["Total_Compra"];  // ← ACÁ
-                    aux.Monto = (decimal)datos.Lector["Monto_Pagado"];
-                    aux.Fecha = (DateTime)datos.Lector["Fecha_Pago"];
-
-                    // 5. Usar "Metodo_Pago" (el alias del SELECT)
-                    aux.metodopago = new Metodo_de_pago();
-                    aux.metodopago.MetodoPago = datos.Lector["Metodo_Pago"] != DBNull.Value
-                        ? (string)datos.Lector["Metodo_Pago"]
-                        : "Sin método";
-
-                    list.Add(aux);
-                }
-
-                return list;
-            }
-            catch (Exception)
-            {
-
-                throw;
-            }
-            finally { datos.CerrarConexion(); }
-        }
-
-        public decimal obtenerDeudaProveedor(string nombre)
+        // Deuda con UN proveedor (por id): lo que se le compró menos todo lo que se le pagó, incluidos los pagos
+        // sueltos que no están atados a una compra (los que se hacen para "bajar la deuda").
+        public decimal obtenerDeudaProveedor(int idProveedor)
         {
             AccesoDATOS datos = new AccesoDATOS();
             try
             {
-                // La query que calcula (Total Compras - Total Pagos)
-                string consulta = "SELECT (ISNULL(SUM(C.TotalCompra), 0) - ISNULL((SELECT SUM(PAG.Monto) FROM PAGOS_PROVEEDORES PAG INNER JOIN PROVEEDORES PRO ON PAG.IdProveedor = PRO.Id WHERE PRO.Nombre = @nombre), 0)) AS Deuda FROM COMPRAS C INNER JOIN PROVEEDORES P ON C.IdProveedor = P.Id WHERE P.Nombre = @nombre";
-
-                datos.SetearConsulta(consulta);
-                datos.setearParametro("@nombre", nombre);
+                datos.SetearConsulta(
+                    "SELECT ISNULL((SELECT SUM(TotalCompra) FROM COMPRAS WHERE IdProveedor = @id), 0) - " +
+                    "       ISNULL((SELECT SUM(Monto) FROM PAGOS_PROVEEDORES WHERE IdProveedor = @id), 0) AS Deuda");
+                datos.setearParametro("@id", idProveedor);
                 datos.EjecutarLectura();
 
                 if (datos.Lector.Read())
-                {
-                    // Retornamos el resultado, si es nulo devolvemos 0
                     return datos.Lector["Deuda"] != DBNull.Value ? (decimal)datos.Lector["Deuda"] : 0;
-                }
+
                 return 0;
-            }
-            catch (Exception ex)
-            {
-                throw ex;
             }
             finally
             {
