@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Dominio;
 using Negocios;
 using Negocio_;
+using TPFinalNivel2_RuizDiaz.Infraestructura;
 
 namespace TPFinalNivel2_RuizDiaz
 {
@@ -56,7 +57,7 @@ namespace TPFinalNivel2_RuizDiaz
             }
 
             // El porcentaje es un recargo: no puede ser negativo.
-            if (!decimal.TryParse(txtPorcentaje.Text, out decimal porcentajeIngresado) || porcentajeIngresado < 0)
+            if (!LectorNumerico.TryMontoOCero(txtPorcentaje.Text, out decimal porcentajeIngresado))
             {
                 MessageBox.Show("El porcentaje debe ser un número igual o mayor a 0.", "Atención",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -74,7 +75,7 @@ namespace TPFinalNivel2_RuizDiaz
             // El fondo inicial puede quedar vacío (se toma como 0), pero si se escribe tiene que ser un número no negativo.
             decimal fondoInicial = 0m;
             if (!string.IsNullOrWhiteSpace(txtFondoInicial.Text) &&
-                (!decimal.TryParse(txtFondoInicial.Text, out fondoInicial) || fondoInicial < 0))
+                !LectorNumerico.TryMontoOCero(txtFondoInicial.Text, out fondoInicial))
             {
                 MessageBox.Show("El fondo inicial debe ser un número igual o mayor a 0.", "Atención",
                                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -89,7 +90,7 @@ namespace TPFinalNivel2_RuizDiaz
                     negocio.modificarMetodoPago(
                         id_metodopago,
                         txtMetodoDePago.Text,
-                        decimal.Parse(txtPorcentaje.Text),
+                        porcentajeIngresado,
                         fondoInicial);
                     MessageBox.Show("✅ Método modificado correctamente.", "Éxito",
                                     MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -98,7 +99,7 @@ namespace TPFinalNivel2_RuizDiaz
                 {
                     Metodo_de_pago metodo = new Metodo_de_pago();
                     metodo.MetodoPago = txtMetodoDePago.Text;
-                    metodo.porcentaje = decimal.Parse(txtPorcentaje.Text);
+                    metodo.porcentaje = porcentajeIngresado;
                     metodo.FondoInicial = fondoInicial;
                     negocio.agregarMetodopago(metodo);
                     MessageBox.Show("✅ Método agregado correctamente.", "Éxito",

@@ -231,6 +231,7 @@
       <SubType>Form</SubType>
     </Compile>
     <Compile Include="Infraestructura\InstanciaUnica.cs" />
+    <Compile Include="Infraestructura\LectorNumerico.cs" />
     <Compile Include="Infraestructura\ManejadorErrores.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

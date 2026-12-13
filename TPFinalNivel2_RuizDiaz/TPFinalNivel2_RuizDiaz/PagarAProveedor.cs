@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Negocios;
 using Negocio_;
 using Dominio;
+using TPFinalNivel2_RuizDiaz.Infraestructura;
 
 namespace TPFinalNivel2_RuizDiaz
 {
@@ -67,7 +68,7 @@ namespace TPFinalNivel2_RuizDiaz
 
 
             // 2. Validar el PAGO AL PROVEEDOR
-            if (!decimal.TryParse(TxtPagoAProveedor.Text, out decimal pago) || pago <= 0)
+            if (!LectorNumerico.TryMonto(TxtPagoAProveedor.Text, out decimal pago))
             {
                 errorProvider1.SetError(TxtPagoAProveedor, "Ingrese un monto de pago válido mayor a cero.");
                 esValido = false;
@@ -100,6 +101,8 @@ namespace TPFinalNivel2_RuizDiaz
                 return;
             }
 
+            LectorNumerico.TryMonto(TxtPagoAProveedor.Text, out decimal pagoAConfirmar);
+
             PagoAProveedoresNegocio negocio = new PagoAProveedoresNegocio();
 
             ClienteNegocio clienteNegocio = new ClienteNegocio();
@@ -108,10 +111,10 @@ namespace TPFinalNivel2_RuizDiaz
 
             try
             {
-                if (MessageBox.Show($"¿Confirmar cobro de {TxtPagoAProveedor.Text:C}?", "Confirmar",
+                if (MessageBox.Show($"¿Confirmar pago de {pagoAConfirmar:C}?", "Confirmar",
                      MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 {
-                    decimal DineroAProveedor = decimal.Parse(TxtPagoAProveedor.Text);
+                    decimal DineroAProveedor = pagoAConfirmar;
 
                     int metododepagoid = metododepago.IdDelMetodo(metodo);
 

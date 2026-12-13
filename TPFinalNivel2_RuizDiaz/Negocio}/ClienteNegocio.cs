@@ -133,19 +133,28 @@ namespace Negocio_
 
         public void RegistrarPago(int idCliente, decimal monto, int idMetodoPago)
         {
+            if (monto <= 0)
+                throw new ArgumentException("El monto del cobro debe ser mayor a 0.");
+
             AccesoDATOS datos = new AccesoDATOS();
             try
             {
-                // Añadimos IdMetodoPago a la consulta
-                datos.SetearConsulta("INSERT INTO PAGOS_DEUDORES (IdCliente, Fecha, Monto, IdMetodoPago) " +
-                                   "VALUES (@idCliente, @fecha, @monto, @idMetodo)");
+                // El cobro solo se inserta si no supera la deuda actual (ventas FIADO menos lo ya cobrado). La condición va en el
+                // mismo INSERT, así no puede colarse un cobro de más aunque otra caja cobre al mismo tiempo.
+                datos.SetearConsulta(@"
+                    INSERT INTO PAGOS_DEUDORES (IdCliente, Fecha, Monto, IdMetodoPago)
+                    SELECT @idCliente, @fecha, @monto, @idMetodo
+                    WHERE @monto <=
+                        (SELECT ISNULL(SUM(Total), 0) FROM VENTAS WHERE IdCliente = @idCliente AND id_metodo IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO'))
+                      - (SELECT ISNULL(SUM(Monto), 0) FROM PAGOS_DEUDORES WHERE IdCliente = @idCliente)");
 
                 datos.setearParametro("@idCliente", idCliente);
                 datos.setearParametro("@fecha", DateTime.Now);
                 datos.setearParametro("@monto", monto);
-                datos.setearParametro("@idMetodo", idMetodoPago); // Nuevo parámetro
+                datos.setearParametro("@idMetodo", idMetodoPago);
 
-                datos.EjecutarAccion();
+                if (datos.EjecutarAccion() != 1)
+                    throw new InvalidOperationException("El monto del cobro es mayor a lo que el cliente debe. No se registró nada.");
             }
             catch (Exception ex) { throw ex; }
             finally { datos.CerrarConexion(); }

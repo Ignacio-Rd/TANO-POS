@@ -11,6 +11,7 @@ using Dominio;
 using Negocios;
 using Negocio_;
 using System.Globalization; // Necesario para CultureInfo
+using TPFinalNivel2_RuizDiaz.Infraestructura;
 
 
 namespace TPFinalNivel2_RuizDiaz
@@ -67,6 +68,7 @@ namespace TPFinalNivel2_RuizDiaz
         {
             InitializeComponent();
             CrearSelectorDeMetodoDePago();
+            dgvListaCompra.CellParsing += dgvListaCompra_CellParsing;
             Diseno.Estilizador.Aplicar(this);
             nombreProveedor = nombre;
             idProveedor = id;
@@ -198,9 +200,11 @@ namespace TPFinalNivel2_RuizDiaz
                 ArticuloNegocio negocio = new ArticuloNegocio();
 
                 // Ya no necesitamos TryParse acá porque ValidarFormulario garantizó que son correctos
-                int cant = int.Parse(Cantidad_Stock_Ingreso.Text);
-                decimal costo = Math.Round(decimal.Parse(PrecioCosto_txt.Text), 2, MidpointRounding.AwayFromZero);
-                decimal venta = Math.Round(decimal.Parse(txt_Precio_Venta.Text), 2, MidpointRounding.AwayFromZero);
+                LectorNumerico.TryEntero(Cantidad_Stock_Ingreso.Text, out int cant);
+                LectorNumerico.TryDecimal(PrecioCosto_txt.Text, out decimal costoIngresado);
+                LectorNumerico.TryDecimal(txt_Precio_Venta.Text, out decimal ventaIngresada);
+                decimal costo = Math.Round(costoIngresado, 2, MidpointRounding.AwayFromZero);
+                decimal venta = Math.Round(ventaIngresada, 2, MidpointRounding.AwayFromZero);
 
                 // Nada se guarda todavía: ni el stock ni los precios. Todo se aplica una sola vez al finalizar el ingreso,
                 // así cancelar la compra no deja el stock ni los precios cambiados.
@@ -270,13 +274,13 @@ namespace TPFinalNivel2_RuizDiaz
 
                         ArticuloNegocio negocio = new ArticuloNegocio();
 
-                        if (int.TryParse(Cantidad_Stock_Ingreso.Text, out int cant))
+                        if (LectorNumerico.TryEntero(Cantidad_Stock_Ingreso.Text, out int cant) && cant > 0)
                         {
 
                             cantidadagregar = cant;
                             DetalleCompra item = new DetalleCompra();
                             item.IdProducto = CodigoProdcutotxt.Text; 
-                            item.Cantidad = int.Parse(Cantidad_Stock_Ingreso.Text);
+                            item.Cantidad = cant;
                             item.PrecioVenta = Math.Round(negocio.ObtenerPrecioVentaPorCodigo(CodigoProdcutotxt.Text), 2);
                             item.PrecioCosto = Math.Round(negocio.ObtenerPrecioCostoPorId(CodigoProdcutotxt.Text), 2);
                             item.Monto = Math.Round(item.Cantidad * item.PrecioCosto, 2);
@@ -332,20 +336,20 @@ namespace TPFinalNivel2_RuizDiaz
             errorProvider1.Clear();
 
             // 1. Seguridad en Cantidad (Enteros)
-            if (!int.TryParse(Cantidad_Stock_Ingreso.Text, out int cant) || cant <= 0)
+            if (!LectorNumerico.TryEntero(Cantidad_Stock_Ingreso.Text, out int cant) || cant <= 0)
             {
                 errorProvider1.SetError(Cantidad_Stock_Ingreso, "La cantidad debe ser un número entero mayor a cero.");
                 esValido = false;
             }
 
             // 2. Seguridad en Precios (Usando el método del punto 1)
-            if (!ValidarDecimal(PrecioCosto_txt.Text, out decimal costo) || costo <= 0)
+            if (!LectorNumerico.TryMonto(PrecioCosto_txt.Text, out decimal costo))
             {
                 errorProvider1.SetError(PrecioCosto_txt, "Precio de costo inválido (use punto o coma para decimales).");
                 esValido = false;
             }
 
-            if (!ValidarDecimal(txt_Precio_Venta.Text, out decimal venta) || venta <= 0)
+            if (!LectorNumerico.TryMonto(txt_Precio_Venta.Text, out decimal venta))
             {
                 errorProvider1.SetError(txt_Precio_Venta, "Precio de venta inválido.");
                 esValido = false;
@@ -362,7 +366,7 @@ namespace TPFinalNivel2_RuizDiaz
             errorProvider1.Clear();
 
             // 2. Validar Cantidad
-            if (!int.TryParse(Cantidad_Stock_Ingreso.Text, out int cant) || cant <= 0)
+            if (!LectorNumerico.TryEntero(Cantidad_Stock_Ingreso.Text, out int cant) || cant <= 0)
             {
                 errorProvider1.SetError(Cantidad_Stock_Ingreso, "Ingrese una cantidad válida mayor a cero.");
                 esValido = false;
@@ -383,9 +387,9 @@ namespace TPFinalNivel2_RuizDiaz
 
             // 2. Validar el PAGO AL PROVEEDOR
             if (!string.IsNullOrWhiteSpace(TxtPagoAProveedor.Text)) {
-                if (!decimal.TryParse(TxtPagoAProveedor.Text, out decimal pago))
+                if (!LectorNumerico.TryMontoOCero(TxtPagoAProveedor.Text, out decimal pago))
                 {
-                    errorProvider2.SetError(TxtPagoAProveedor, "Ingrese un monto de pago válido .");
+                    errorProvider2.SetError(TxtPagoAProveedor, "Ingrese un monto de pago válido (0 o mayor).");
                     esValido = false;
                 }
             }
@@ -410,15 +414,6 @@ namespace TPFinalNivel2_RuizDiaz
         }
 
 
-        private bool ValidarDecimal(string texto, out decimal resultado)
-        {
-            // Permite tanto punto como coma, convirtiéndolo a un formato estándar
-            return decimal.TryParse(texto.Replace(',', '.'),
-                                    NumberStyles.Any,
-                                    CultureInfo.InvariantCulture,
-                                    out resultado);
-        }
-
         private void AumentarPorPorcentajeOCifra_Click(object sender, EventArgs e)
         {
             // Validación 1: campos vacíos → cortamos con return
@@ -429,9 +424,9 @@ namespace TPFinalNivel2_RuizDiaz
             }
 
             // Validación 2: cantidad no es número → cortamos con return
-            if (!int.TryParse(Cantidad_Stock_Ingreso.Text, out int resultado))
+            if (!LectorNumerico.TryEntero(Cantidad_Stock_Ingreso.Text, out int resultado) || resultado <= 0)
             {
-                MessageBox.Show("Por favor, ingresa un número válido.");
+                MessageBox.Show("Por favor, ingresá una cantidad entera mayor a 0.");
                 return; // ← IMPORTANTE: corta acá
             }
 
@@ -567,9 +562,10 @@ namespace TPFinalNivel2_RuizDiaz
                 return;
             }
 
-            decimal pagoAProveedor = string.IsNullOrWhiteSpace(TxtPagoAProveedor.Text)
-                ? 0
-                : decimal.Parse(TxtPagoAProveedor.Text);
+            // Validar_PlataProveedor ya garantizó que está vacío (0) o que es un número válido.
+            decimal pagoAProveedor = 0m;
+            if (!string.IsNullOrWhiteSpace(TxtPagoAProveedor.Text))
+                LectorNumerico.TryMontoOCero(TxtPagoAProveedor.Text, out pagoAProveedor);
 
             // Si se paga algo, hay que decir con qué método: así el cierre de caja lo descuenta del efectivo, banco, etc.
             Metodo_de_pago metodoElegido = _cboMetodoPago.SelectedItem as Metodo_de_pago;
@@ -653,63 +649,44 @@ namespace TPFinalNivel2_RuizDiaz
             }
         }
 
+        // Lo que se escribe en las celdas de precio se lee con LectorNumerico (acepta "10,50" y "10.50"), no con la cultura de Windows:
+        // en español "10.50" se leería como 1050.
+        private void dgvListaCompra_CellParsing(object sender, DataGridViewCellParsingEventArgs e)
+        {
+            string columna = dgvListaCompra.Columns[e.ColumnIndex].Name;
+            if (columna != "PrecioCosto" && columna != "PrecioVenta") return;
+
+            if (LectorNumerico.TryMonto(e.Value?.ToString(), out decimal precio))
+            {
+                e.Value = Math.Round(precio, 2, MidpointRounding.AwayFromZero);
+                e.ParsingApplied = true;
+            }
+        }
+
         private void dgvListaCompra_CellValueChanged(object sender, DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0) return;
             string columna = dgvListaCompra.Columns[e.ColumnIndex].Name;
             if (columna != "PrecioCosto" && columna != "PrecioVenta") return;
-            try
-            {
-                decimal precioCosto = Convert.ToDecimal(dgvListaCompra.Rows[e.RowIndex].Cells["PrecioCosto"].Value);
-                decimal cantidad = Convert.ToDecimal(dgvListaCompra.Rows[e.RowIndex].Cells["Cantidad"].Value);
-                dgvListaCompra.Rows[e.RowIndex].Cells["Monto"].Value = precioCosto * cantidad;
-                RecalcularTotal();
 
-                string idArticulo = dgvListaCompra.Rows[e.RowIndex].Cells["IdProducto"].Value.ToString();
-                decimal precioVenta = Convert.ToDecimal(dgvListaCompra.Rows[e.RowIndex].Cells["PrecioVenta"].Value);
+            // La grilla ya cambió el precio en el renglón de la lista. Acá se recalcula el importe y se marca el renglón para que, al
+            // finalizar el ingreso, esos precios se apliquen al artículo. Nada se escribe en la base antes: si se cancela, no cambia nada.
+            DetalleCompra item = dgvListaCompra.Rows[e.RowIndex].DataBoundItem as DetalleCompra;
+            if (item == null) return;
 
-                // 1. Actualizar en ARTICULOS
-                ArticuloNegocio articulo = new ArticuloNegocio();
-                articulo.ModificarPrecios(idArticulo, precioCosto, precioVenta);
+            item.Monto = Math.Round(item.PrecioCosto * item.Cantidad, 2);
+            item.ActualizaPrecios = true;
 
-                // 2. Actualizar en listaDetalle en memoria y recalcular TotalCompra
-                DetalleCompra itemEnMemoria = listaDetalle.FirstOrDefault(x => x.IdProducto == idArticulo);
-                if (itemEnMemoria != null)
-                {
-                    itemEnMemoria.PrecioCosto = precioCosto;
-                    itemEnMemoria.PrecioVenta = precioVenta;
-                    itemEnMemoria.Monto = precioCosto * cantidad;
-                }
-
-                // 3. Recalcular TotalCompra global desde la lista actualizada
-                CalcularTotalCompra();
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show("Error al actualizar: " + ex.Message, "Error",
-                                MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
-        }
-           
-
-        private void RecalcularTotal()
-        {
-            decimal total = 0;
-            foreach (DataGridViewRow row in dgvListaCompra.Rows)
-            {
-                if (row.IsNewRow) continue;
-                if (decimal.TryParse(row.Cells["Monto"].Value?.ToString(), out decimal monto))
-                    total += monto;
-            }
-            lblDeuda.Text = total.ToString("N2"); // o el label que uses
+            dgvListaCompra.InvalidateRow(e.RowIndex);
+            CalcularTotalCompra();
         }
 
         private void dgvListaCompra_CellValidating(object sender, DataGridViewCellValidatingEventArgs e)
         {
-            if (dgvListaCompra.Columns[e.ColumnIndex].Name != "PrecioCosto") return;
+            string columna = dgvListaCompra.Columns[e.ColumnIndex].Name;
+            if (columna != "PrecioCosto" && columna != "PrecioVenta") return;
 
-            string valor = e.FormattedValue?.ToString();
-            if (!decimal.TryParse(valor, out decimal resultado) || resultado <= 0)
+            if (!LectorNumerico.TryMonto(e.FormattedValue?.ToString(), out decimal resultado))
             {
                 e.Cancel = true;
                 dgvListaCompra.Rows[e.RowIndex].ErrorText = "Ingresá un precio válido mayor a 0";
@@ -721,7 +698,6 @@ namespace TPFinalNivel2_RuizDiaz
                 dgvListaCompra.Rows[e.RowIndex].ErrorText = ""; // Limpiar error
             }
         }
-
      
     }
     }

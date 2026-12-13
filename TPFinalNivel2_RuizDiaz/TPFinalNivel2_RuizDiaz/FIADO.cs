@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using Negocios;
 using Negocio_;
 using Dominio;
+using TPFinalNivel2_RuizDiaz.Infraestructura;
 
 namespace TPFinalNivel2_RuizDiaz
 {
@@ -128,9 +129,9 @@ namespace TPFinalNivel2_RuizDiaz
                 VentaNegocio negocio = new VentaNegocio();
                 Cliente seleccionado = (Cliente)cboNombreDeudor.SelectedItem;
 
-                if (!decimal.TryParse(txtSumaDeuda.Text, out decimal montoAFiar))
+                if (!LectorNumerico.TryMonto(txtSumaDeuda.Text, out decimal montoAFiar))
                 {
-                    MessageBox.Show("Por favor, ingrese un monto válido.");
+                    MessageBox.Show("Por favor, ingrese un monto válido mayor a 0.");
                     return;
                 }
 
