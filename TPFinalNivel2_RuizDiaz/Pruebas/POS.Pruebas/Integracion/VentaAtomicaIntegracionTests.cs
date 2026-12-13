@@ -246,6 +246,206 @@ namespace POS.Pruebas.Integracion
             Assert.That(StockDe(c1), Is.EqualTo(8));
         }
 
+        // Se lleva una gaseosa y unas papas, paga la gaseosa y fía las papas: el stock baja de las dos cosas,
+        // a nombre del deudor queda solo lo fiado y lo que paga entra como una venta aparte (con su método de pago).
+        [Test]
+        public void RegistrarVentaCompleta_FiadoParcial_FiaLasPapasYCobraLaGaseosaEnOtraVenta()
+        {
+            string cGaseosa = CodigoUnico(), cPapas = CodigoUnico();
+            int gaseosa = NuevoArticulo(cGaseosa, 100m, 60m, stock: 10, nombre: "Gaseosa");
+            int papas = NuevoArticulo(cPapas, 50m, 20m, stock: 10, nombre: "Papas");
+            int cliente = NuevoCliente();
+            int efectivo = IdMetodo("Efectivo");
+            var carrito = Unidades(gaseosa, cGaseosa, 1).Concat(Unidades(papas, cPapas, 3)).ToList();
+
+            ResultadoVenta r = new VentaNegocio().RegistrarVentaCompleta(carrito, IdsMetodoPago.Fiado, "FIADO", 150m, 150m, cliente,
+                new Dictionary<int, int> { { gaseosa, 0 }, { papas, 3 } },
+                new PagoInmediato { IdMetodo = efectivo, NombreMetodo = "Efectivo", SubtotalSinRecargo = 100m, Total = 100m });
+
+            // La venta fiada: solo las papas
+            Assert.That(Escalar<decimal>("SELECT Total FROM Ventas WHERE Id = @v", P("@v", r.IdVenta)), Is.EqualTo(150m), "la deuda es solo lo fiado");
+            Assert.That(Escalar<int>("SELECT IdCliente FROM Ventas WHERE Id = @v", P("@v", r.IdVenta)), Is.EqualTo(cliente));
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM DETALLE_COMPRAS_FIADO WHERE IdVenta = @v", P("@v", r.IdVenta)), Is.EqualTo(1), "la gaseosa pagada no queda en la cuenta");
+            Assert.That(Escalar<string>("SELECT IdProducto FROM DETALLE_COMPRAS_FIADO WHERE IdVenta = @v", P("@v", r.IdVenta)), Is.EqualTo(cPapas));
+            Assert.That(Escalar<int>("SELECT Cantidad FROM DETALLE_COMPRAS_FIADO WHERE IdVenta = @v", P("@v", r.IdVenta)), Is.EqualTo(3));
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM Venta_Por_Producto WHERE IdVenta = @v", P("@v", r.IdVenta)), Is.EqualTo(1));
+
+            // La venta de lo que pagó: la gaseosa, en efectivo, sin cliente y sin detalle de deudor
+            Assert.That(r.IdVentaPagoInmediato, Is.Not.Null);
+            int pagada = r.IdVentaPagoInmediato.Value;
+            Assert.That(pagada, Is.Not.EqualTo(r.IdVenta));
+            Assert.That(Escalar<decimal>("SELECT Total FROM Ventas WHERE Id = @v", P("@v", pagada)), Is.EqualTo(100m));
+            Assert.That(Escalar<int>("SELECT id_metodo FROM Ventas WHERE Id = @v", P("@v", pagada)), Is.EqualTo(efectivo));
+            Assert.That(Escalar<object>("SELECT IdCliente FROM Ventas WHERE Id = @v", P("@v", pagada)), Is.Null);
+            Assert.That(Escalar<string>("SELECT Producto FROM Venta_Por_Producto WHERE IdVenta = @v", P("@v", pagada)), Is.EqualTo("Gaseosa"));
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM DETALLE_COMPRAS_FIADO WHERE IdVenta = @v", P("@v", pagada)), Is.EqualTo(0));
+            Assert.That(r.TicketPagoInmediato.IdVenta, Is.EqualTo(pagada));
+            Assert.That(r.TicketPagoInmediato.venta_Por_Productos.Count, Is.EqualTo(1));
+
+            Assert.That(StockDe(cGaseosa), Is.EqualTo(9), "se lleva la gaseosa: baja el stock aunque la pague");
+            Assert.That(StockDe(cPapas), Is.EqualTo(7));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_FiadoParcialDeUnaLinea_FiaSoloEsasUnidadesYCobraElResto()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int cliente = NuevoCliente();
+
+            ResultadoVenta r = new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 3), IdsMetodoPago.Fiado, "FIADO", 100m, 100m, cliente,
+                new Dictionary<int, int> { { a1, 1 } },
+                new PagoInmediato { IdMetodo = IdMetodo("Efectivo"), NombreMetodo = "Efectivo", SubtotalSinRecargo = 200m, Total = 200m });
+
+            Assert.That(Escalar<int>("SELECT Cantidad FROM DETALLE_COMPRAS_FIADO WHERE IdVenta = @v", P("@v", r.IdVenta)), Is.EqualTo(1));
+            Assert.That(Escalar<int>("SELECT Cantidad FROM Venta_Por_Producto WHERE IdVenta = @v", P("@v", r.IdVenta)), Is.EqualTo(1));
+            Assert.That(Escalar<int>("SELECT Cantidad FROM Venta_Por_Producto WHERE IdVenta = @v", P("@v", r.IdVentaPagoInmediato)), Is.EqualTo(2));
+            Assert.That(StockDe(c1), Is.EqualTo(7), "se descuentan las 3 unidades que se lleva");
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_FiadoParcialCobradoConTarjeta_LaPlataQuedaEnEseMetodo()
+        {
+            string c1 = CodigoUnico(), c2 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int a2 = NuevoArticulo(c2, 50m, 20m, stock: 10);
+            int cliente = NuevoCliente();
+            int debito = IdMetodo("Débito");
+
+            ResultadoVenta r = new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 1).Concat(Unidades(a2, c2, 1)).ToList(),
+                IdsMetodoPago.Fiado, "FIADO", 50m, 50m, cliente,
+                new Dictionary<int, int> { { a1, 0 }, { a2, 1 } },
+                new PagoInmediato { IdMetodo = debito, NombreMetodo = "Débito", SubtotalSinRecargo = 100m, Total = 100m });
+
+            Assert.That(Escalar<int>("SELECT id_metodo FROM Ventas WHERE Id = @v", P("@v", r.IdVentaPagoInmediato)), Is.EqualTo(debito));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_FiadoParcialSinIndicarComoPaga_NoGuardaNada()
+        {
+            string c1 = CodigoUnico(), c2 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int a2 = NuevoArticulo(c2, 50m, 20m, stock: 10);
+            int cliente = NuevoCliente();
+            int ventasAntes = Escalar<int>("SELECT COUNT(*) FROM Ventas");
+
+            Assert.Throws<ArgumentException>(() => new VentaNegocio().RegistrarVentaCompleta(
+                Unidades(a1, c1, 1).Concat(Unidades(a2, c2, 1)).ToList(), IdsMetodoPago.Fiado, "FIADO", 50m, 50m, cliente,
+                new Dictionary<int, int> { { a1, 0 }, { a2, 1 } }));
+
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM Ventas"), Is.EqualTo(ventasAntes));
+            Assert.That(StockDe(c1), Is.EqualTo(10));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_PagoInmediatoSiSeFiaTodo_Falla()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int cliente = NuevoCliente();
+
+            Assert.Throws<ArgumentException>(() => new VentaNegocio().RegistrarVentaCompleta(
+                Unidades(a1, c1, 2), IdsMetodoPago.Fiado, "FIADO", 200m, 200m, cliente,
+                new Dictionary<int, int> { { a1, 2 } },
+                new PagoInmediato { IdMetodo = IdMetodo("Efectivo"), NombreMetodo = "Efectivo", Total = 0m }));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_LoQueSePagaNoPuedeSerConFiado()
+        {
+            string c1 = CodigoUnico(), c2 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int a2 = NuevoArticulo(c2, 50m, 20m, stock: 10);
+            int cliente = NuevoCliente();
+
+            Assert.Throws<ArgumentException>(() => new VentaNegocio().RegistrarVentaCompleta(
+                Unidades(a1, c1, 1).Concat(Unidades(a2, c2, 1)).ToList(), IdsMetodoPago.Fiado, "FIADO", 50m, 50m, cliente,
+                new Dictionary<int, int> { { a1, 0 }, { a2, 1 } },
+                new PagoInmediato { IdMetodo = IdsMetodoPago.Fiado, NombreMetodo = "FIADO", Total = 100m }));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_SiFallaLaVentaPagada_NoQuedaNiLaDeudaNiElStock()
+        {
+            string c1 = CodigoUnico(), c2 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int a2 = NuevoArticulo(c2, 50m, 20m, stock: 10);
+            int cliente = NuevoCliente();
+            int ventasAntes = Escalar<int>("SELECT COUNT(*) FROM Ventas");
+
+            // Método de pago que no existe: la segunda venta falla y la primera (la deuda) se deshace.
+            Assert.Throws<InvalidOperationException>(() => new VentaNegocio().RegistrarVentaCompleta(
+                Unidades(a1, c1, 1).Concat(Unidades(a2, c2, 1)).ToList(), IdsMetodoPago.Fiado, "FIADO", 50m, 50m, cliente,
+                new Dictionary<int, int> { { a1, 0 }, { a2, 1 } },
+                new PagoInmediato { IdMetodo = 987654, NombreMetodo = "Inexistente", Total = 100m }));
+
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM Ventas"), Is.EqualTo(ventasAntes));
+            Assert.That(StockDe(c1), Is.EqualTo(10));
+            Assert.That(StockDe(c2), Is.EqualTo(10));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_FiadoIndicandoTodasLasUnidades_EsIgualAFiarTodo()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int cliente = NuevoCliente();
+
+            ResultadoVenta r = new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 2), IdsMetodoPago.Fiado, "FIADO", 200m, 200m, cliente,
+                new Dictionary<int, int> { { a1, 2 } });
+
+            Assert.That(Escalar<int>("SELECT Cantidad FROM DETALLE_COMPRAS_FIADO WHERE IdVenta = @v", P("@v", r.IdVenta)), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_FiadoSinNingunaUnidad_NoGuardaNada()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int cliente = NuevoCliente();
+            int ventasAntes = Escalar<int>("SELECT COUNT(*) FROM Ventas");
+
+            Assert.Throws<ArgumentException>(() => new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 2), IdsMetodoPago.Fiado, "FIADO", 200m, 200m, cliente,
+                new Dictionary<int, int> { { a1, 0 } }));
+
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM Ventas"), Is.EqualTo(ventasAntes));
+            Assert.That(StockDe(c1), Is.EqualTo(10));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_FiadoConMasUnidadesDeLasQueSeLleva_NoGuardaNada()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int cliente = NuevoCliente();
+
+            Assert.Throws<ArgumentException>(() => new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 2), IdsMetodoPago.Fiado, "FIADO", 200m, 300m, cliente,
+                new Dictionary<int, int> { { a1, 3 } }));
+
+            Assert.That(StockDe(c1), Is.EqualTo(10));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_FiadoDeUnProductoQueNoEstaEnLaVenta_NoGuardaNada()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int cliente = NuevoCliente();
+
+            Assert.Throws<ArgumentException>(() => new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 1), IdsMetodoPago.Fiado, "FIADO", 100m, 100m, cliente,
+                new Dictionary<int, int> { { a1 + 999999, 1 } }));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_CantidadesAFiarEnUnaVentaQueNoEsFiado_Falla()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+
+            Assert.Throws<ArgumentException>(() => new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 1), IdMetodo("Efectivo"), "Efectivo", 100m, 100m, null,
+                new Dictionary<int, int> { { a1, 1 } }));
+        }
+
         // ---------- Eliminación con auditoría ----------
 
         [Test]
