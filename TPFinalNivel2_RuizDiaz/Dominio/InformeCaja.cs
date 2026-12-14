@@ -26,6 +26,11 @@ namespace Dominio
         public decimal EfectivoNetoConFondo => FondoInicialEfectivo + EfectivoVentas;
 
 
+        // Gastos varios y pagos a proveedores de TODOS los medios (efectivo y digitales): es lo que ya viene descontado
+        // en TotalGeneralRecaudado, y se muestra aparte para que el número se pueda verificar.
+        public decimal TotalGastosVarios => GastosVariosEfectivo + DesgloseMetodos.Sum(m => m.GastosVarios);
+        public decimal TotalPagosProveedores => PagosAProveedores + DesgloseMetodos.Sum(m => m.PagosProveedores);
+
         // En la clase InformeCaja
         public decimal TotalGeneralRecaudado
         {

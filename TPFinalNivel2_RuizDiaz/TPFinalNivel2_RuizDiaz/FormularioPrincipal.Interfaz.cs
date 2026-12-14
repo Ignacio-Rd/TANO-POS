@@ -575,7 +575,10 @@ namespace TPFinalNivel2_RuizDiaz
                 decimal digital = informe.DesgloseMetodos.Sum(m => m.Total);
 
                 _lblRecaudado.Text = informe.TotalGeneralRecaudado.ToString("C");
-                _lblRecaudadoDetalle.Text = "Ventas y cobros de hoy, ya sin" + Environment.NewLine + "pagos a proveedores ni gastos";
+                // Todos los medios de pago, ya con gastos varios y pagos a proveedores descontados (se muestran los importes).
+                _lblRecaudadoDetalle.Text = "Todos los medios de pago, menos:" + Environment.NewLine
+                                            + "gastos " + informe.TotalGastosVarios.ToString("C")
+                                            + " · proveedores " + informe.TotalPagosProveedores.ToString("C");
 
                 _lblEfectivo.Text = informe.EfectivoNetoConFondo.ToString("C");
                 _lblEfectivoDetalle.Text = "Incluye fondo inicial: " + informe.FondoInicialEfectivo.ToString("C") + Environment.NewLine + "Ventas y cobros menos salidas";
