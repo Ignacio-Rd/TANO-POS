@@ -112,10 +112,40 @@ namespace TPFinalNivel2_RuizDiaz
             menu.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
             menu.RowCount = fila + 1;
 
+            Panel marcaMenu = ConstruirMarca();
             barra.Controls.Add(menu);
-            barra.Controls.Add(ConstruirMarca());
+            barra.Controls.Add(marcaMenu);
             barra.Controls.Add(ConstruirPieDelMenu());
+
+            // En pantallas bajas (1366x768 con escala de 125 %) los últimos ítems quedaban fuera de la ventana:
+            // el menú se compacta cuando el alto no alcanza.
+            barra.Resize += (s, e) => AjustarMenuSegunAlto(barra, marcaMenu);
             return barra;
+        }
+
+        private readonly System.Collections.Generic.List<ItemMenu> _itemsDelMenu = new System.Collections.Generic.List<ItemMenu>();
+        private readonly System.Collections.Generic.List<Label> _gruposDelMenu = new System.Collections.Generic.List<Label>();
+        private bool? _menuCompacto;
+
+        private void AjustarMenuSegunAlto(Panel barra, Panel marca)
+        {
+            if (barra.Height <= 0 || _itemsDelMenu.Count == 0)
+                return;
+
+            // Alto de la disposición normal: marca 76 + pie 64 + grupos de 28 + ítems de 36 + relleno de 8.
+            int normal = 76 + 64 + _gruposDelMenu.Count * 28 + _itemsDelMenu.Count * 36 + 8;
+            bool compacto = barra.Height < normal;
+            if (_menuCompacto == compacto)
+                return;
+            _menuCompacto = compacto;
+
+            barra.SuspendLayout();
+            marca.Height = compacto ? 60 : 76;
+            foreach (Label grupo in _gruposDelMenu)
+                grupo.Height = compacto ? 22 : 28;
+            foreach (ItemMenu item in _itemsDelMenu)
+                item.Height = compacto ? 28 : 36;
+            barra.ResumeLayout(true);
         }
 
         private void AgregarGrupo(TableLayoutPanel menu, string titulo, ref int fila)
@@ -135,6 +165,7 @@ namespace TPFinalNivel2_RuizDiaz
             };
 
             menu.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            _gruposDelMenu.Add(etiqueta);
             menu.Controls.Add(etiqueta, 0, fila);
             fila++;
         }
@@ -149,6 +180,7 @@ namespace TPFinalNivel2_RuizDiaz
                 _atajos[tecla.Value] = accion;
 
             menu.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            _itemsDelMenu.Add(item);
             menu.Controls.Add(item, 0, fila);
             fila++;
             return item;
@@ -503,7 +535,7 @@ namespace TPFinalNivel2_RuizDiaz
             AgregarAtajo(lista, "5 *", "Cantidad antes del código");
             AgregarAtajo(lista, "↑ ↓   Supr", "Elegir y quitar un artículo");
             AgregarAtajo(lista, "←  →", "Cambiar la forma de pago");
-            AgregarAtajo(lista, "Ctrl+M", "Modificar un artículo (elegido o por código)");
+            AgregarAtajo(lista, "Ctrl+M", "Modificar un artículo");
             AgregarAtajo(lista, "Ctrl+F   Esc", "Fiados   /   salir de la venta");
 
             tarjeta.Controls.Add(lista);
