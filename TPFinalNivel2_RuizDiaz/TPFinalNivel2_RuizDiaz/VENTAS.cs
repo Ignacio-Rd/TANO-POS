@@ -208,7 +208,7 @@ namespace TPFinalNivel2_RuizDiaz
                 try
                 {
                     // 3. Una sola transacción: constancia + devolución de stock + borrado
-                    ResultadoEliminacion resultado = new VentaNegocio().EliminarVentaConAuditoria(seleccionado.Id, pedido.Motivo);
+                    ResultadoEliminacion resultado = new VentaNegocio().EliminarVentaConAuditoria(seleccionado.Id, pedido.Motivo, pedido.Responsable);
 
                     MessageBox.Show("Venta eliminada. Se devolvieron " + resultado.UnidadesRepuestas + " unidad(es) al stock y quedó registrada la eliminación.",
                                     "Listo", MessageBoxButtons.OK, MessageBoxIcon.Information);

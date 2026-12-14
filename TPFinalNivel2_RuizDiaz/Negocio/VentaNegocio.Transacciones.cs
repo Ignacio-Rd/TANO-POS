@@ -88,6 +88,34 @@ namespace Negocio_
     public partial class VentaNegocio
     {
         private const int LargoMinimoMotivo = 3;
+        private const int LargoMinimoResponsable = 2;
+
+        // Un nombre real de quien elimina: al menos 2 caracteres y alguna letra (no valen "..", "12" ni solo espacios).
+        // La usa tanto la pantalla como este negocio, para que no se pueda esquivar.
+        public static bool NombreResponsableEsValido(string nombre)
+        {
+            string limpio = (nombre ?? string.Empty).Trim();
+            return limpio.Length >= LargoMinimoResponsable && limpio.Any(char.IsLetter);
+        }
+
+        // Las bases creadas antes de pedir el nombre de quien elimina no tienen la columna: se agrega sola (es solo metadato,
+        // no toca los datos; las eliminaciones viejas quedan con el nombre vacío). El script de BaseDeDatos también la crea.
+        private static void AsegurarColumnaResponsable(SqlConnection conexion)
+        {
+            try
+            {
+                using (var cmd = new SqlCommand(
+                    "IF OBJECT_ID(N'dbo.VENTAS_ELIMINADAS', N'U') IS NOT NULL AND COL_LENGTH(N'dbo.VENTAS_ELIMINADAS', N'Responsable') IS NULL " +
+                    "EXEC(N'ALTER TABLE dbo.VENTAS_ELIMINADAS ADD Responsable NVARCHAR(100) NULL')", conexion))
+                {
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            catch (SqlException)
+            {
+                // Sin permiso para alterar la tabla: el INSERT siguiente falla con un mensaje claro y no se borra nada.
+            }
+        }
 
         // Productos del carrito (una entrada por unidad) cuyo stock registrado no alcanza para lo que se quiere vender.
         // No bloquea nada: sirve para avisarle al cajero antes de cobrar. La lista vacía significa que alcanza para todo.
@@ -394,13 +422,21 @@ namespace Negocio_
 
         // Borra una venta dejando constancia: QUIÉN, CUÁNDO y POR QUÉ, con una copia de la venta y de sus líneas.
         // Devuelve el stock de las líneas que lo habían descontado. Todo en una sola transacción.
-        public ResultadoEliminacion EliminarVentaConAuditoria(int idVenta, string motivo, string usuario = null, string equipo = null)
+        // "responsable" es el nombre de la persona que elimina (lo escribe ella en la pantalla): obligatorio.
+        // "usuario" y "equipo" son el usuario de Windows y la PC, que se toman solos.
+        public ResultadoEliminacion EliminarVentaConAuditoria(int idVenta, string motivo, string responsable, string usuario = null, string equipo = null)
         {
             string motivoLimpio = (motivo ?? string.Empty).Trim();
             if (motivoLimpio.Length < LargoMinimoMotivo)
                 throw new ArgumentException("Hay que indicar el motivo por el que se elimina la venta.", nameof(motivo));
             if (motivoLimpio.Length > 300)
                 motivoLimpio = motivoLimpio.Substring(0, 300);
+
+            string responsableLimpio = (responsable ?? string.Empty).Trim();
+            if (!NombreResponsableEsValido(responsableLimpio))
+                throw new ArgumentException("Hay que indicar el nombre de quien elimina la venta.", nameof(responsable));
+            if (responsableLimpio.Length > 100)
+                responsableLimpio = responsableLimpio.Substring(0, 100);
 
             if (string.IsNullOrWhiteSpace(usuario))
                 usuario = Environment.UserDomainName + "\\" + Environment.UserName;
@@ -412,6 +448,7 @@ namespace Negocio_
             using (var conexion = new SqlConnection(ConexionConfig.Cadena))
             {
                 conexion.Open();
+                AsegurarColumnaResponsable(conexion);
                 SqlTransaction transaccion = conexion.BeginTransaction();
 
                 try
@@ -461,8 +498,8 @@ namespace Negocio_
 
                     // 3) Constancia: encabezado
                     resultado.IdAuditoria = Convert.ToInt32(Escalar(conexion, transaccion,
-                        "INSERT INTO VENTAS_ELIMINADAS (IdVenta, FechaVenta, Total, IdMetodo, MetodoPago, IdCliente, Usuario, Equipo, Motivo) " +
-                        "VALUES (@idVenta, @fecha, @total, @idMetodo, @metodo, @idCliente, @usuario, @equipo, @motivo); " +
+                        "INSERT INTO VENTAS_ELIMINADAS (IdVenta, FechaVenta, Total, IdMetodo, MetodoPago, IdCliente, Usuario, Equipo, Motivo, Responsable) " +
+                        "VALUES (@idVenta, @fecha, @total, @idMetodo, @metodo, @idCliente, @usuario, @equipo, @motivo, @responsable); " +
                         "SELECT CAST(SCOPE_IDENTITY() AS int);",
                         new SqlParameter("@idVenta", idVenta),
                         new SqlParameter("@fecha", fechaVenta),
@@ -472,7 +509,8 @@ namespace Negocio_
                         new SqlParameter("@idCliente", idCliente),
                         new SqlParameter("@usuario", usuario),
                         new SqlParameter("@equipo", equipo),
-                        new SqlParameter("@motivo", motivoLimpio)));
+                        new SqlParameter("@motivo", motivoLimpio),
+                        new SqlParameter("@responsable", responsableLimpio)));
 
                     // 4) Constancia: líneas, y devolución del stock
                     foreach (LineaAEliminar linea in lineas)
@@ -531,11 +569,16 @@ namespace Negocio_
         // Las ventas eliminadas, de la más reciente a la más vieja (para la pantalla de auditoría).
         public System.Data.DataTable ListarVentasEliminadas(int maximo = 500)
         {
+            using (var cn = new SqlConnection(ConexionConfig.Cadena))
+            {
+                try { cn.Open(); AsegurarColumnaResponsable(cn); } catch (SqlException) { /* la consulta de abajo informa el problema */ }
+            }
+
             var datos = new AccesoDATOS();
             try
             {
                 datos.SetearConsulta(
-                    "SELECT TOP (@maximo) E.FechaEliminacion, E.Usuario, E.Equipo, E.IdVenta, E.FechaVenta, E.Total, E.MetodoPago, E.Motivo, " +
+                    "SELECT TOP (@maximo) E.FechaEliminacion, E.Responsable, E.Usuario, E.Equipo, E.IdVenta, E.FechaVenta, E.Total, E.MetodoPago, E.Motivo, " +
                     "  ISNULL((SELECT SUM(D.Cantidad) FROM VENTAS_ELIMINADAS_DETALLE D WHERE D.IdAuditoria = E.IdAuditoria AND D.StockRepuesto = 1), 0) AS UnidadesRepuestas, " +
                     "  STUFF((SELECT ', ' + CAST(D2.Cantidad AS varchar(10)) + ' x ' + D2.Producto " +
                     "         FROM VENTAS_ELIMINADAS_DETALLE D2 WHERE D2.IdAuditoria = E.IdAuditoria " +

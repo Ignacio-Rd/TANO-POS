@@ -460,7 +460,7 @@ namespace POS.Pruebas.Integracion
             ResultadoVenta venta = negocio.RegistrarVentaCompleta(carrito, IdMetodo("Efectivo"), "Efectivo", 350m, 350m);
             Assert.That(StockDe(c1), Is.EqualTo(7));
 
-            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "  error de carga  ", "TIENDA\\cajero1", "CAJA-02");
+            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "  error de carga  ", "  Marta Gómez  ", "TIENDA\\cajero1", "CAJA-02");
 
             Assert.That(r.UnidadesRepuestas, Is.EqualTo(4));
             Assert.That(StockDe(c1), Is.EqualTo(10), "volvió el stock");
@@ -471,6 +471,7 @@ namespace POS.Pruebas.Integracion
             // Constancia: quién, cuándo, por qué, y una copia de la venta
             Assert.That(Escalar<string>("SELECT Usuario FROM VENTAS_ELIMINADAS WHERE IdAuditoria = @a", P("@a", r.IdAuditoria)), Is.EqualTo("TIENDA\\cajero1"));
             Assert.That(Escalar<string>("SELECT Equipo FROM VENTAS_ELIMINADAS WHERE IdAuditoria = @a", P("@a", r.IdAuditoria)), Is.EqualTo("CAJA-02"));
+            Assert.That(Escalar<string>("SELECT Responsable FROM VENTAS_ELIMINADAS WHERE IdAuditoria = @a", P("@a", r.IdAuditoria)), Is.EqualTo("Marta Gómez"), "queda el nombre que escribió quien eliminó (sin espacios sobrantes)");
             Assert.That(Escalar<string>("SELECT Motivo FROM VENTAS_ELIMINADAS WHERE IdAuditoria = @a", P("@a", r.IdAuditoria)), Is.EqualTo("error de carga"));
             Assert.That(Escalar<int>("SELECT IdVenta FROM VENTAS_ELIMINADAS WHERE IdAuditoria = @a", P("@a", r.IdAuditoria)), Is.EqualTo(venta.IdVenta));
             Assert.That(Escalar<decimal>("SELECT Total FROM VENTAS_ELIMINADAS WHERE IdAuditoria = @a", P("@a", r.IdAuditoria)), Is.EqualTo(350m));
@@ -488,12 +489,59 @@ namespace POS.Pruebas.Integracion
             var negocio = new VentaNegocio();
             ResultadoVenta venta = negocio.RegistrarVentaCompleta(Unidades(a1, c1, 1), IdMetodo("Efectivo"), "Efectivo", 100m, 100m);
 
-            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "prueba");
+            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "prueba", "Pedro");
 
             Assert.That(Escalar<string>("SELECT Usuario FROM VENTAS_ELIMINADAS WHERE IdAuditoria = @a", P("@a", r.IdAuditoria)),
                         Is.EqualTo(Environment.UserDomainName + "\\" + Environment.UserName));
             Assert.That(Escalar<string>("SELECT Equipo FROM VENTAS_ELIMINADAS WHERE IdAuditoria = @a", P("@a", r.IdAuditoria)),
                         Is.EqualTo(Environment.MachineName));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        [TestCase("A")]
+        [TestCase("12")]
+        [TestCase("..")]
+        public void EliminarVentaConAuditoria_SinNombreDeQuienElimina_NoBorraNada(string responsable)
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            var negocio = new VentaNegocio();
+            ResultadoVenta venta = negocio.RegistrarVentaCompleta(Unidades(a1, c1, 1), IdMetodo("Efectivo"), "Efectivo", 100m, 100m);
+            int constanciasAntes = Escalar<int>("SELECT COUNT(*) FROM VENTAS_ELIMINADAS");
+
+            Assert.Throws<ArgumentException>(() => negocio.EliminarVentaConAuditoria(venta.IdVenta, "un motivo valido", responsable));
+
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM Ventas WHERE Id = @v", P("@v", venta.IdVenta)), Is.EqualTo(1), "la venta sigue");
+            Assert.That(StockDe(c1), Is.EqualTo(9), "el stock no se tocó");
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM VENTAS_ELIMINADAS"), Is.EqualTo(constanciasAntes), "no quedó constancia");
+        }
+
+        [Test]
+        public void EliminarVentaConAuditoria_ElNombreMuyLargoSeRecortaA100()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            var negocio = new VentaNegocio();
+            ResultadoVenta venta = negocio.RegistrarVentaCompleta(Unidades(a1, c1, 1), IdMetodo("Efectivo"), "Efectivo", 100m, 100m);
+
+            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "nombre largo", new string('N', 150));
+
+            Assert.That(Escalar<string>("SELECT Responsable FROM VENTAS_ELIMINADAS WHERE IdAuditoria = @a", P("@a", r.IdAuditoria)).Length, Is.EqualTo(100));
+        }
+
+        [TestCase(null, false)]
+        [TestCase("", false)]
+        [TestCase("  ", false)]
+        [TestCase("J", false)]
+        [TestCase("12", false)]
+        [TestCase("Jo", true)]
+        [TestCase("  Ana  ", true)]
+        [TestCase("María José", true)]
+        public void ElNombreDeQuienEliminaExigeLetras(string nombre, bool esperado)
+        {
+            Assert.That(VentaNegocio.NombreResponsableEsValido(nombre), Is.EqualTo(esperado));
         }
 
         [TestCase(null)]
@@ -507,7 +555,7 @@ namespace POS.Pruebas.Integracion
             var negocio = new VentaNegocio();
             ResultadoVenta venta = negocio.RegistrarVentaCompleta(Unidades(a1, c1, 1), IdMetodo("Efectivo"), "Efectivo", 100m, 100m);
 
-            Assert.Throws<ArgumentException>(() => negocio.EliminarVentaConAuditoria(venta.IdVenta, motivo));
+            Assert.Throws<ArgumentException>(() => negocio.EliminarVentaConAuditoria(venta.IdVenta, motivo, "Pedro"));
 
             Assert.That(Escalar<int>("SELECT COUNT(*) FROM Ventas WHERE Id = @v", P("@v", venta.IdVenta)), Is.EqualTo(1));
             Assert.That(StockDe(c1), Is.EqualTo(9));
@@ -518,7 +566,7 @@ namespace POS.Pruebas.Integracion
         {
             int antes = Escalar<int>("SELECT COUNT(*) FROM VENTAS_ELIMINADAS");
 
-            Assert.Throws<InvalidOperationException>(() => new VentaNegocio().EliminarVentaConAuditoria(2000000000, "no existe"));
+            Assert.Throws<InvalidOperationException>(() => new VentaNegocio().EliminarVentaConAuditoria(2000000000, "no existe", "Pedro"));
 
             Assert.That(Escalar<int>("SELECT COUNT(*) FROM VENTAS_ELIMINADAS"), Is.EqualTo(antes));
         }
@@ -531,8 +579,8 @@ namespace POS.Pruebas.Integracion
             var negocio = new VentaNegocio();
             ResultadoVenta venta = negocio.RegistrarVentaCompleta(Unidades(a1, c1, 2), IdMetodo("Efectivo"), "Efectivo", 200m, 200m);
 
-            negocio.EliminarVentaConAuditoria(venta.IdVenta, "primera vez");
-            Assert.Throws<InvalidOperationException>(() => negocio.EliminarVentaConAuditoria(venta.IdVenta, "segunda vez"));
+            negocio.EliminarVentaConAuditoria(venta.IdVenta, "primera vez", "Pedro");
+            Assert.Throws<InvalidOperationException>(() => negocio.EliminarVentaConAuditoria(venta.IdVenta, "segunda vez", "Pedro"));
 
             Assert.That(StockDe(c1), Is.EqualTo(10), "el stock se devuelve una sola vez");
         }
@@ -549,7 +597,7 @@ namespace POS.Pruebas.Integracion
             // Falla simulada DESPUÉS de haber devuelto el stock de la línea: todo lo anterior tiene que deshacerse.
             Ejecutar("CREATE TRIGGER dbo.trg_prueba_falla ON dbo.VENTAS_ELIMINADAS_DETALLE AFTER INSERT AS BEGIN THROW 50001, 'falla simulada', 1; END");
 
-            Assert.Throws<SqlException>(() => negocio.EliminarVentaConAuditoria(venta.IdVenta, "esto va a fallar"));
+            Assert.Throws<SqlException>(() => negocio.EliminarVentaConAuditoria(venta.IdVenta, "esto va a fallar", "Pedro"));
             QuitarTriggerDeFalla();
 
             Assert.That(Escalar<int>("SELECT COUNT(*) FROM Ventas WHERE Id = @v", P("@v", venta.IdVenta)), Is.EqualTo(1), "la venta sigue");
@@ -567,7 +615,7 @@ namespace POS.Pruebas.Integracion
             ResultadoVenta venta = negocio.RegistrarVentaCompleta(Unidades(a1, c1, 5), IdMetodo("Efectivo"), "Efectivo", 500m, 500m);
             Assert.That(StockDe(c1), Is.EqualTo(2));
 
-            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "venta sin stock");
+            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "venta sin stock", "Pedro");
 
             Assert.That(r.UnidadesRepuestas, Is.EqualTo(0));
             Assert.That(StockDe(c1), Is.EqualTo(2), "no se devuelve un stock que nunca se descontó");
@@ -583,7 +631,7 @@ namespace POS.Pruebas.Integracion
             var negocio = new VentaNegocio();
             ResultadoVenta venta = negocio.RegistrarVentaCompleta(Unidades(a1, c1, 2), IdsMetodoPago.Fiado, "FIADO", 200m, 200m, cliente);
 
-            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "el cliente no se llevó nada");
+            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "el cliente no se llevó nada", "Pedro");
 
             Assert.That(Escalar<int>("SELECT COUNT(*) FROM DETALLE_COMPRAS_FIADO WHERE IdVenta = @v", P("@v", venta.IdVenta)), Is.EqualTo(0));
             Assert.That(Escalar<int>("SELECT COUNT(*) FROM Ventas WHERE IdCliente = @c", P("@c", cliente)), Is.EqualTo(0));
@@ -598,7 +646,7 @@ namespace POS.Pruebas.Integracion
             int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10, nombre: "Galletitas");
             var negocio = new VentaNegocio();
             ResultadoVenta venta = negocio.RegistrarVentaCompleta(Unidades(a1, c1, 2), IdMetodo("Efectivo"), "Efectivo", 200m, 200m);
-            negocio.EliminarVentaConAuditoria(venta.IdVenta, "listado de prueba", "TIENDA\\ana", "CAJA-01");
+            negocio.EliminarVentaConAuditoria(venta.IdVenta, "listado de prueba", "Ana Pérez", "TIENDA\\ana", "CAJA-01");
 
             System.Data.DataTable tabla = negocio.ListarVentasEliminadas(5);
 
@@ -606,6 +654,7 @@ namespace POS.Pruebas.Integracion
             System.Data.DataRow primera = tabla.Rows[0];
             Assert.That(primera["IdVenta"], Is.EqualTo(venta.IdVenta));
             Assert.That(primera["Usuario"], Is.EqualTo("TIENDA\\ana"));
+            Assert.That(primera["Responsable"], Is.EqualTo("Ana Pérez"));
             Assert.That(primera["Motivo"], Is.EqualTo("listado de prueba"));
             Assert.That(Convert.ToInt32(primera["UnidadesRepuestas"]), Is.EqualTo(2));
             Assert.That((string)primera["Productos"], Does.Contain("2 x Galletitas"));

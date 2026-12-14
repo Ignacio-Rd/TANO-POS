@@ -287,8 +287,14 @@ CREATE TABLE dbo.VENTAS_ELIMINADAS (
     FechaEliminacion DATETIME      NOT NULL CONSTRAINT DF_VentasEliminadas_Fecha DEFAULT GETDATE(),
     Usuario          NVARCHAR(256) NOT NULL,           -- usuario de Windows
     Equipo           NVARCHAR(128) NOT NULL,
-    Motivo           NVARCHAR(300) NOT NULL
+    Motivo           NVARCHAR(300) NOT NULL,
+    Responsable      NVARCHAR(100) NULL                -- nombre que escribio quien elimino la venta
 );
+GO
+
+-- Bases creadas antes de pedir el nombre de quien elimina: se agrega la columna (las eliminaciones viejas quedan sin nombre).
+IF OBJECT_ID('dbo.VENTAS_ELIMINADAS', 'U') IS NOT NULL AND COL_LENGTH('dbo.VENTAS_ELIMINADAS', 'Responsable') IS NULL
+    ALTER TABLE dbo.VENTAS_ELIMINADAS ADD Responsable NVARCHAR(100) NULL;
 GO
 
 IF OBJECT_ID('dbo.VENTAS_ELIMINADAS_DETALLE', 'U') IS NULL
