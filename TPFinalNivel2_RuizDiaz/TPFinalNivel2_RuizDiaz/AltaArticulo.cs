@@ -84,6 +84,16 @@ namespace TPFinalNivel2_RuizDiaz
                     return;
                 }
 
+                // Aviso (no bloquea): vender por debajo del costo suele ser un error de tipeo (un cero de más en el costo, etc.).
+                if (precioCosto > 0 && precio < precioCosto)
+                {
+                    string aviso = "El precio de venta (" + precio.ToString("C2") + ") es menor al costo (" + precioCosto.ToString("C2") + ").\r\n" +
+                                   "Cada venta de este artículo daría pérdida.\r\n\r\n¿Guardar igual?";
+                    if (MessageBox.Show(aviso, "Precio menor al costo", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                                        MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                        return;
+                }
+
                 if (articulo == null) articulo = new Dominio.Articulos();
 
                 // RELLENAR TEXTOS Y NÚMEROS

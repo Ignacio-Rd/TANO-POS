@@ -135,7 +135,9 @@ namespace TPFinalNivel2_RuizDiaz.Auditoria
             {
                 ResultadoRollback r = _negocio.DeshacerUltimo();
                 SeDeshizo = true;
-                string msg = r.Revertidos + " artículos volvieron a su precio anterior.";
+                string msg = r.Revertidos == 1
+                    ? "1 artículo volvió a su precio anterior."
+                    : r.Revertidos + " artículos volvieron a su precio anterior.";
                 if (r.Omitidos > 0)
                     msg += "\r\n" + r.Omitidos + " no se tocaron porque su precio cambió después del ajuste.";
                 MessageBox.Show(msg, "Cambio deshecho", MessageBoxButtons.OK, MessageBoxIcon.Information);

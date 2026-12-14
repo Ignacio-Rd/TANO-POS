@@ -425,7 +425,7 @@
             this.KeyPreview = true;
             this.MaximizeBox = false;
             this.Name = "ENTRADA_DE_MERCADERIA";
-            this.Text = "ENTRADA_DE_MERCADERIA";
+            this.Text = "Entrada de mercadería";
             this.Load += new System.EventHandler(this.ENTRADA_DE_MERCADERIA_Load);
             ((System.ComponentModel.ISupportInitialize)(this.errorProvider1)).EndInit();
             this.groupBox1.ResumeLayout(false);

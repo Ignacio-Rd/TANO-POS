@@ -132,7 +132,7 @@
             this.Controls.Add(this.BtnTotalDia);
             this.Controls.Add(this.DtmTotalDia);
             this.Name = "VentaTotalDia";
-            this.Text = "VentaTotalDia";
+            this.Text = "Total por día";
             this.Load += new System.EventHandler(this.VentaTotalDia_Load);
             this.Total.ResumeLayout(false);
             this.Total.PerformLayout();

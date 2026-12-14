@@ -114,9 +114,19 @@ namespace TPFinalNivel2_RuizDiaz
             cargar();
         }
 
+        // Último filtro aplicado (por fecha o por rango horario), para repetirlo igual después de eliminar una venta:
+        // así los totales de la izquierda y la lista no quedan desactualizados. null = se está viendo todo.
+        private Action _ultimoFiltro;
+
         private void BtnFiltrarFecha_Click(object sender, EventArgs e)
         {
             DateTime fechaseleccionada = DtpFiltro.Value.Date;
+            FiltrarPorFecha(fechaseleccionada);
+            _ultimoFiltro = () => FiltrarPorFecha(fechaseleccionada);
+        }
+
+        private void FiltrarPorFecha(DateTime fechaseleccionada)
+        {
             VentaNegocio negocio = new VentaNegocio();
 
             // 1. Obtenemos la lista una sola vez
@@ -125,7 +135,6 @@ namespace TPFinalNivel2_RuizDiaz
             // 2. La asignamos directamente o usamos el método de carga corregido
             CargarGrillaFiltrada(listafecha);
 
-            
             ActualizarInterfaz(listafecha);
         }
 
@@ -154,6 +163,7 @@ namespace TPFinalNivel2_RuizDiaz
             DGVVentas_Agrupadas.Columns.Clear();
             MostrarDesglose(null);
             lblRecaudacionTotal.Text = "---";
+            _ultimoFiltro = null;
 
             OcultarColumnas();
 
@@ -213,8 +223,11 @@ namespace TPFinalNivel2_RuizDiaz
                     MessageBox.Show("Venta eliminada. Se devolvieron " + resultado.UnidadesRepuestas + " unidad(es) al stock y quedó registrada la eliminación.",
                                     "Listo", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-                    // 4. Refrescamos la grilla y el totalizador para que el número baje
-                    cargar();
+                    // 4. Refrescamos la grilla y los totales, repitiendo el filtro que se estaba mirando
+                    if (_ultimoFiltro != null)
+                        _ultimoFiltro();
+                    else
+                        cargar();
                 }
                 catch (Exception ex)
                 {
@@ -246,6 +259,12 @@ namespace TPFinalNivel2_RuizDiaz
             DateTime HoraInicio = new DateTime(anio, mes, dia, DtpHoraInicio.Value.Hour, DtpHoraInicio.Value.Minute, 0);
             DateTime HoraFin = new DateTime(anio, mes, dia, DtpHoraFin.Value.Hour, DtpHoraFin.Value.Minute, 59);
 
+            FiltrarPorRango(HoraInicio, HoraFin);
+            _ultimoFiltro = () => FiltrarPorRango(HoraInicio, HoraFin);
+        }
+
+        private void FiltrarPorRango(DateTime HoraInicio, DateTime HoraFin)
+        {
             VentaNegocio negocio = new VentaNegocio();
             decimal deudaHistorica; // Variable para recibir el valor out
 

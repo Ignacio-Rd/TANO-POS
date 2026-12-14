@@ -68,7 +68,7 @@
             this.CbxMarca.FormattingEnabled = true;
             this.CbxMarca.Location = new System.Drawing.Point(377, 43);
             this.CbxMarca.Name = "CbxMarca";
-            this.CbxMarca.Size = new System.Drawing.Size(121, 21);
+            this.CbxMarca.Size = new System.Drawing.Size(250, 21);
             this.CbxMarca.TabIndex = 2;
             // 
             // BtnAceptar
@@ -286,7 +286,7 @@
             this.MaximizeBox = false;
             this.Name = "Cambiar_Precio_Por_Marca";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "Cambiar_Precio_Por_Marca";
+            this.Text = "Actualizar precios por categoría";
             this.Load += new System.EventHandler(this.Cambiar_Precio_Por_Marca_Load);
             this.groupBox1.ResumeLayout(false);
             this.groupBox1.PerformLayout();

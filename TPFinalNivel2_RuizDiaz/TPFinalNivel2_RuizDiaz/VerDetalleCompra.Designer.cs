@@ -73,7 +73,7 @@
             this.MaximizeBox = false;
             this.Name = "VerDetalleCompra";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "VerDetalle";
+            this.Text = "Detalle de la compra";
             this.Load += new System.EventHandler(this.VerDetalleCompra_Load);
             ((System.ComponentModel.ISupportInitialize)(this.DgvDetalles)).EndInit();
             this.ResumeLayout(false);

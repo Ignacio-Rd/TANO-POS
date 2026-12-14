@@ -101,7 +101,7 @@
             this.BtnVolverVenta.Name = "BtnVolverVenta";
             this.BtnVolverVenta.Size = new System.Drawing.Size(87, 23);
             this.BtnVolverVenta.TabIndex = 8;
-            this.BtnVolverVenta.Text = "VOLVER";
+            this.BtnVolverVenta.Text = "VER TODAS";
             this.BtnVolverVenta.UseVisualStyleBackColor = true;
             this.BtnVolverVenta.Click += new System.EventHandler(this.BtnVolverVenta_Click);
             // 
@@ -303,7 +303,7 @@
             this.Font = new System.Drawing.Font("Microsoft Sans Serif", 8.25F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.Name = "Venta_Por_Venta";
-            this.Text = "TOTAL VENTA POR VENTA";
+            this.Text = "Historial de ventas";
             this.Load += new System.EventHandler(this.VENTAS_Load);
             ((System.ComponentModel.ISupportInitialize)(this.DgvVentas)).EndInit();
             this.groupBox1.ResumeLayout(false);

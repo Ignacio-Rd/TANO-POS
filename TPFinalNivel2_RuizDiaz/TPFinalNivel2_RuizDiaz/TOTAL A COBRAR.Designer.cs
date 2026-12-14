@@ -130,7 +130,7 @@
             this.MinimizeBox = false;
             this.Name = "TOTAL_A_COBRAR";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "TOTAL_A_COBRAR";
+            this.Text = "Cobrar venta";
             this.FormClosing += new System.Windows.Forms.FormClosingEventHandler(this.TOTAL_A_COBRAR_FormClosing);
             this.Load += new System.EventHandler(this.TOTAL_A_COBRAR_Load);
             this.KeyDown += new System.Windows.Forms.KeyEventHandler(this.TOTAL_A_COBRAR_KeyDown);

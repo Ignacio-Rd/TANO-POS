@@ -71,7 +71,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.Name = "Configurar_Impresora";
-            this.Text = "Configurar_Impresora";
+            this.Text = "Configurar impresora";
             this.Load += new System.EventHandler(this.Configurar_Impresora_Load);
             this.ResumeLayout(false);
             this.PerformLayout();

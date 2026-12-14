@@ -293,7 +293,7 @@
             this.MaximizeBox = false;
             this.Name = "AltaArticulo";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "AltaArticulo";
+            this.Text = "Artículo";
             this.Load += new System.EventHandler(this.AltaArticulo_Load);
             this.ResumeLayout(false);
             this.PerformLayout();

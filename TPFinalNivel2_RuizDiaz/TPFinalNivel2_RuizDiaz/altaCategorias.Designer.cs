@@ -86,7 +86,7 @@
             this.MaximizeBox = false;
             this.Name = "altaCategorias";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "altaCategorias";
+            this.Text = "Alta de categoría";
             this.Load += new System.EventHandler(this.altaCategorias_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dgvCategoria)).EndInit();
             this.ResumeLayout(false);

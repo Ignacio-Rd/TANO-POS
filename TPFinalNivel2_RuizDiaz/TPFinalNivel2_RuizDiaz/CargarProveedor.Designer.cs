@@ -70,7 +70,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.Name = "CargarProveedor";
-            this.Text = "CargarProveedor";
+            this.Text = "Cargar proveedor";
             this.ResumeLayout(false);
             this.PerformLayout();
 

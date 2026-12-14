@@ -141,7 +141,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.Name = "frmCancelaroBajarDeuda";
-            this.Text = "frmCancelaroBajarDeuda";
+            this.Text = "Cancelar o bajar deuda";
             this.Load += new System.EventHandler(this.frmCancelaroBajarDeuda_Load);
             this.ResumeLayout(false);
             this.PerformLayout();

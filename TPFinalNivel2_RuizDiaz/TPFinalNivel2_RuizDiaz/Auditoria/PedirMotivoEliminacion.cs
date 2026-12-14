@@ -148,6 +148,10 @@ namespace TPFinalNivel2_RuizDiaz.Auditoria
                 }
             };
 
+            // El cartel rojo se va apenas se corrige lo que faltaba.
+            _nombre.TextChanged += (s, e) => _error.Text = string.Empty;
+            _motivo.TextChanged += (s, e) => _error.Text = string.Empty;
+
             Shown += (s, e) => _nombre.Focus();
         }
 
