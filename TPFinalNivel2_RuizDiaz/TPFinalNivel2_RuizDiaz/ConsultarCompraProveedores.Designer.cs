@@ -322,7 +322,7 @@
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.Name = "ConsultarCompraProveedores";
-            this.Text = "ConsultarCompraProveedores";
+            this.Text = "Compras a proveedores";
             this.Load += new System.EventHandler(this.ConsultarCompraProveedores_Load);
             this.groupBox2.ResumeLayout(false);
             this.groupBox2.PerformLayout();

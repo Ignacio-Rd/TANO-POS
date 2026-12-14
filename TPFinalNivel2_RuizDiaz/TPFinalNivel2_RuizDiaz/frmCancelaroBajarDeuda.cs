@@ -24,6 +24,7 @@ namespace TPFinalNivel2_RuizDiaz
         {
             InitializeComponent();
             Diseno.Estilizador.Aplicar(this);
+            AcceptButton = btnCobrar;   // Enter confirma el cobro (antes no hacía nada)
             NombreDeudor = Nombre;
             montoDeudor = monto;
             idDeudor = id;

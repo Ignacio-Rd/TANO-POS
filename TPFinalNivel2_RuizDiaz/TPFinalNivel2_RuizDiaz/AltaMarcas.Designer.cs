@@ -87,7 +87,7 @@
             this.MinimizeBox = false;
             this.Name = "AltaMarcas";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "AltaMarcas";
+            this.Text = "Alta de marca";
             this.Load += new System.EventHandler(this.AltaMarcas_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dgvMarcas)).EndInit();
             this.ResumeLayout(false);

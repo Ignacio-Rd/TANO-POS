@@ -30,7 +30,49 @@ namespace TPFinalNivel2_RuizDiaz.Diseno
             foreach (Control hijo in formulario.Controls)
                 Recorrer(hijo);
 
+            PermitirCerrarConEsc(formulario);
+            AjustarAlAreaDeTrabajo(formulario);
+
             formulario.ResumeLayout(true);
+        }
+
+        // Si la ventana es más alta (o ancha) que la pantalla, se achica al área disponible y aparece scroll:
+        // antes el historial de ventas quedaba con botones fuera de pantalla en monitores chicos.
+        private static void AjustarAlAreaDeTrabajo(Form formulario)
+        {
+            formulario.Load += (s, e) =>
+            {
+                Rectangle area = Screen.FromControl(formulario).WorkingArea;
+                bool muyAlta = formulario.Height > area.Height;
+                bool muyAncha = formulario.Width > area.Width;
+                if (!muyAlta && !muyAncha) return;
+
+                formulario.AutoScroll = true;
+                if (muyAlta) formulario.Height = area.Height;
+                if (muyAncha) formulario.Width = area.Width;
+                formulario.Location = new Point(area.Left + (area.Width - formulario.Width) / 2,
+                                                area.Top + (area.Height - formulario.Height) / 2);
+            };
+        }
+
+        // Todas las ventanas secundarias se cierran con Esc (antes solo algunas: en el resto había que ir al mouse).
+        // Se usa el CancelButton de WinForms, así Esc primero cierra una lista desplegada o cancela la edición de una celda,
+        // y recién después cierra la ventana. Si la ventana ya define su propio botón Cancelar, se respeta.
+        private static void PermitirCerrarConEsc(Form formulario)
+        {
+            if (formulario.CancelButton != null) return;
+
+            var cierre = new Button
+            {
+                Name = "BtnCerrarConEsc",
+                Text = string.Empty,
+                TabStop = false,
+                Size = new Size(1, 1),
+                Location = new Point(-10, -10),   // fuera del área visible
+                DialogResult = DialogResult.Cancel
+            };
+            formulario.Controls.Add(cierre);
+            formulario.CancelButton = cierre;
         }
 
         private static void Recorrer(Control control)
@@ -169,6 +211,15 @@ namespace TPFinalNivel2_RuizDiaz.Diseno
                 return;
 
             int necesario = AnchoDeTexto(texto, selector.Font) + 36;
+
+            // El texto de hoy no alcanza: "miércoles, 30 de septiembre de 2026" es bastante más largo que "lunes, 14 de diciembre de 2026".
+            // Se mide el más largo de los próximos meses para que ninguna fecha quede cortada ("de 202").
+            if (selector.Format == DateTimePickerFormat.Long)
+            {
+                DateTime desde = new DateTime(2026, 1, 1);
+                for (int i = 0; i < 366; i += 3)
+                    necesario = Math.Max(necesario, AnchoDeTexto(desde.AddDays(i).ToLongDateString(), selector.Font) + 36);
+            }
             if (necesario > selector.Width)
                 selector.Width = necesario;
         }

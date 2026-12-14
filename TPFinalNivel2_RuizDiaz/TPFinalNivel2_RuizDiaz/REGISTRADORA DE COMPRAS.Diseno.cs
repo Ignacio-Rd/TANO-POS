@@ -263,6 +263,7 @@ namespace TPFinalNivel2_RuizDiaz
             codigo_Producto.Width = 250;
             codigo_Producto.Enter += (s, e) => _campoCodigo.Invalidate();
             codigo_Producto.Leave += (s, e) => _campoCodigo.Invalidate();
+            codigo_Producto.TextChanged += (s, e) => OcultarAvisoDeCantidadInvalida();
 
             // Aviso de cantidad ("X 5") cuando se usa el asterisco
             lblAvisoCantidad.AutoSize = true;

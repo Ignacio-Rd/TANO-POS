@@ -207,7 +207,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.Name = "FechaInformeDeVentas";
-            this.Text = "FechaInformeDeVentas";
+            this.Text = "Informe de ventas";
             this.Load += new System.EventHandler(this.FechaInformeDeVentas_Load);
             this.GpbRangoFecha.ResumeLayout(false);
             this.GpbRangoFecha.PerformLayout();

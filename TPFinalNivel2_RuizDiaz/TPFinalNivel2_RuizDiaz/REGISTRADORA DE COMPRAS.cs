@@ -55,6 +55,15 @@ namespace TPFinalNivel2_RuizDiaz
             string metodo;
             int metodoDePago;
 
+            // Sin artículos no hay nada que cobrar: se avisa en vez de abrir "Cobrar venta" con $ 0,00.
+            if (listaArticulos.Count == 0)
+            {
+                MessageBox.Show("No hay artículos en la venta. Escaneá o escribí un código y presioná Enter.",
+                                "Nada para cobrar", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                codigo_Producto.Focus();
+                return;
+            }
+
             MetodoDePagoNegocio negocio = new MetodoDePagoNegocio();
             VentaNegocio venta = new VentaNegocio();
             Metodo_de_pago metodopago = new Metodo_de_pago();
@@ -177,8 +186,9 @@ namespace TPFinalNivel2_RuizDiaz
 
                     if (articulo == null)
                     {
+                        // "No" por defecto: un Enter de más no tiene que abrir el alta de un artículo.
                         DialogResult resultado = MessageBox.Show("Artículo no encontrado, ¿le gustaría agregarlo?",
-                            "Atención", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                            "Atención", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2);
 
                         if (resultado == DialogResult.Yes)
                         {
@@ -535,10 +545,11 @@ namespace TPFinalNivel2_RuizDiaz
                     resultado = pantalla.ShowDialog(this);
 
                 if (resultado == DialogResult.OK)
-                {
                     ActualizarArticuloEnLaVenta(articulo);
+
+                // El código escrito ya cumplió su función: si queda, un Enter de más agregaría ese artículo a la venta.
+                if (codigo.Length > 0)
                     codigo_Producto.Clear();
-                }
             }
             catch (Exception ex)
             {
@@ -614,7 +625,29 @@ namespace TPFinalNivel2_RuizDiaz
                     codigo_Producto.Clear();
                     e.Handled = true; // Esto evita que el '*' se escriba en el cuadro de texto
                 }
+                else
+                {
+                    // Cantidad que no sirve ("0*", "-2*", "abc*", "2,5*") o '*' sin nada antes: no se toma como parte de un código.
+                    e.Handled = true;
+                    lblAvisoCantidad.Text = "Cantidad no válida";
+                    lblAvisoCantidad.Visible = true;
+                    _avisoCantidadEsError = true;
+                    codigo_Producto.SelectAll();
+                }
             }
+        }
+
+        private bool _avisoCantidadEsError;
+
+        // El cartel de "cantidad no válida" se va apenas se vuelve a escribir.
+        private void OcultarAvisoDeCantidadInvalida()
+        {
+            if (!_avisoCantidadEsError) return;
+            _avisoCantidadEsError = false;
+            if (cantidadA_Agregar > 1)
+                lblAvisoCantidad.Text = $"X {cantidadA_Agregar}";
+            else
+                lblAvisoCantidad.Visible = false;
         }
 
         private void DgvRegistradora_KeyDown(object sender, KeyEventArgs e)

@@ -86,7 +86,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.Name = "formas_de_pago";
-            this.Text = "metodo_de_pago";
+            this.Text = "Métodos de pago";
             this.Load += new System.EventHandler(this.formas_de_pago_Load);
             ((System.ComponentModel.ISupportInitialize)(this.dgv_metodopago)).EndInit();
             this.ResumeLayout(false);

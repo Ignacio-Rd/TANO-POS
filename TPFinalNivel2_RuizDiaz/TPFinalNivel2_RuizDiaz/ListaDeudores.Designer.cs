@@ -120,7 +120,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.Name = "ListaDeudores";
-            this.Text = "ListaDeudores";
+            this.Text = "Lista de deudores";
             this.Load += new System.EventHandler(this.ListaDeudores_Load);
             this.KeyDown += new System.Windows.Forms.KeyEventHandler(this.ListaDeudores_KeyDown);
             ((System.ComponentModel.ISupportInitialize)(this.DgvDeudores)).EndInit();

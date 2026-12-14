@@ -70,7 +70,7 @@
             this.Controls.Add(this.btnSiguiente);
             this.Controls.Add(this.ppcInforme);
             this.Name = "VerInformeEnPantalla";
-            this.Text = "VerInformeEnPantalla";
+            this.Text = "Informe en pantalla";
             this.Shown += new System.EventHandler(this.VerInformeEnPantalla_Shown);
             this.ResumeLayout(false);
 

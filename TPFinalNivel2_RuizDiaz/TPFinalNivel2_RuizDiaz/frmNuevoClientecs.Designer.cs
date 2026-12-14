@@ -81,7 +81,7 @@
             this.Controls.Add(this.label1);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.Name = "frmNuevoClientecs";
-            this.Text = "frmNuevoClientecs";
+            this.Text = "Nuevo deudor";
             this.KeyDown += new System.Windows.Forms.KeyEventHandler(this.frmNuevoClientecs_KeyDown);
             this.ResumeLayout(false);
             this.PerformLayout();

@@ -146,7 +146,14 @@ namespace TPFinalNivel2_RuizDiaz
                 // Se lee igual que se validó (con coma o punto); CampoValido ya garantizó que es un número.
                 LectorNumerico.TryDecimal(TxtPorcentajeyocifra.Text, out decimal valor);
 
-                if (MessageBox.Show("¿Estás seguro?", "Confirmar", MessageBoxButtons.YesNo) == DialogResult.No) return;
+                // La confirmación dice qué se va a hacer, para que no se aplique a ciegas.
+                string aQuien = modoActual == ModoAumento.Producto
+                    ? "al producto con código " + txtCodigoBarras.Text.Trim()
+                    : "a: " + CbxMarca.Text;
+                string detalle = cbxselect.Text + "\r\nValor: " + TxtPorcentajeyocifra.Text.Trim() + "\r\nAplica " + aQuien +
+                                 "\r\n\r\nSe puede deshacer desde \"Último cambio de precios\".\r\n\r\n¿Aplicar los cambios?";
+                if (MessageBox.Show(detalle, "Confirmar cambio de precios", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                                    MessageBoxDefaultButton.Button2) == DialogResult.No) return;
 
                 var ajustes = new AjustePreciosNegocio();
                 var alcance = new AlcanceAjuste();

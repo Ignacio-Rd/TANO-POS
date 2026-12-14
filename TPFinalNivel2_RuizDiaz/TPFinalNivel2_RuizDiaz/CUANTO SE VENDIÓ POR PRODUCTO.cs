@@ -84,6 +84,12 @@ namespace TPFinalNivel2_RuizDiaz
                 DGVproductos.DataSource = null;
                 DGVproductos.DataSource = resultado;
 
+                // Las ventas fiadas no se cuentan hasta que se cobran: los títulos lo dicen para que nadie piense que faltan unidades.
+                if (DGVproductos.Columns.Contains("UnidadesVendidas"))
+                    DGVproductos.Columns["UnidadesVendidas"].HeaderText = "Unidades vendidas (sin fiado)";
+                if (DGVproductos.Columns.Contains("TotalRecaudado"))
+                    DGVproductos.Columns["TotalRecaudado"].HeaderText = "Total recaudado (sin fiado)";
+
                 if (DGVproductos.Columns.Contains("TotalRecaudado"))
                 {
                     // Formato "N2" pone mil separadores y 2 decimales (ej: 30.450,00)

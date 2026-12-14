@@ -178,7 +178,7 @@
             this.MinimizeBox = false;
             this.Name = "CUANTO_SE_VENDIÓ_POR_PRODUCTO";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "CUANTO_SE_VENDIÓ_POR_PRODUCTO";
+            this.Text = "Ventas por producto";
             this.Load += new System.EventHandler(this.CUANTO_SE_VENDIÓ_POR_PRODUCTO_Load);
             ((System.ComponentModel.ISupportInitialize)(this.DGVproductos)).EndInit();
             this.ResumeLayout(false);

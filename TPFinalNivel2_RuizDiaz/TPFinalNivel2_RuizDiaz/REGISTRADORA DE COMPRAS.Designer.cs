@@ -236,7 +236,7 @@
             this.Controls.Add(this.DgvRegistradora);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.Name = "REGISTRADORA_DE_COMPRAS";
-            this.Text = "REGISTRADORA_DE_COMPRAS";
+            this.Text = "Nueva venta";
             this.Load += new System.EventHandler(this.REGISTRADORA_DE_COMPRAS_Load);
             ((System.ComponentModel.ISupportInitialize)(this.DgvRegistradora)).EndInit();
             this.groupBox1.ResumeLayout(false);

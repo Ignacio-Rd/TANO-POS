@@ -133,7 +133,7 @@
             this.MaximizeBox = false;
             this.Name = "PagarAProveedor";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
-            this.Text = "PagarAProveedor";
+            this.Text = "Pagar a proveedor";
             this.Load += new System.EventHandler(this.PagarAProveedor_Load);
             ((System.ComponentModel.ISupportInitialize)(this.errorProvider1)).EndInit();
             this.ResumeLayout(false);

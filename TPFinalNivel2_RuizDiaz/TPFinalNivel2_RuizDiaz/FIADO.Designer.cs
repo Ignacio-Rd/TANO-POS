@@ -205,7 +205,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.Name = "FIADO";
-            this.Text = "FIADO";
+            this.Text = "Fiar venta";
             this.Load += new System.EventHandler(this.FIADO_Load);
             this.KeyDown += new System.Windows.Forms.KeyEventHandler(this.FIADO_KeyDown);
             ((System.ComponentModel.ISupportInitialize)(this.dgvSeLleva)).EndInit();

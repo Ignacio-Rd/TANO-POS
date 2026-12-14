@@ -66,7 +66,7 @@
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedSingle;
             this.MaximizeBox = false;
             this.Name = "DetalleDeCompra";
-            this.Text = "FrmHistorialDelDeudor";
+            this.Text = "Historial del deudor";
             this.Load += new System.EventHandler(this.FrmHistorialDelDeudor_Load_1);
             ((System.ComponentModel.ISupportInitialize)(this.dgvHistorial)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.DgvDetalle)).EndInit();

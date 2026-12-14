@@ -392,6 +392,18 @@ namespace TPFinalNivel2_RuizDiaz
             }
         }
 
+        // Enter en la celda "A FIAR" confirma lo escrito y recalcula (antes la celda quedaba en edición y los importes sin actualizar,
+        // y hacía falta Tab). Si no se está editando, Enter queda como estaba.
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (keyData == Keys.Enter && dgvSeLleva.ContainsFocus && dgvSeLleva.IsCurrentCellInEditMode)
+            {
+                dgvSeLleva.EndEdit();   // dispara CellEndEdit, que valida y recalcula
+                return true;
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
+        }
+
         private void FIADO_KeyDown(object sender, KeyEventArgs e)
         {
             if (e.KeyCode == Keys.Escape)
