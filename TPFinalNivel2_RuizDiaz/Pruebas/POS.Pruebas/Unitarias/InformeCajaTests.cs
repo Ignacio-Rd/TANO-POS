@@ -35,6 +35,24 @@ namespace POS.Pruebas.Unitarias
         }
 
         [Test]
+        public void TotalGastosYProveedores_SumanEfectivoYMediosDigitales()
+        {
+            var informe = new InformeCaja
+            {
+                GastosVariosEfectivo = 100m,
+                PagosAProveedores = 400m,
+                DesgloseMetodos = new List<MetodoResumen>
+                {
+                    new MetodoResumen { Nombre = "Débito", GastosVarios = 20m, PagosProveedores = 50m },
+                    new MetodoResumen { Nombre = "Transferencia", GastosVarios = 5m, PagosProveedores = 0m }
+                }
+            };
+
+            Assert.That(informe.TotalGastosVarios, Is.EqualTo(125m));
+            Assert.That(informe.TotalPagosProveedores, Is.EqualTo(450m));
+        }
+
+        [Test]
         public void EfectivoTotalReal_EsElEfectivoDeVentas()
         {
             var informe = new InformeCaja { EfectivoVentas = 777.77m };
