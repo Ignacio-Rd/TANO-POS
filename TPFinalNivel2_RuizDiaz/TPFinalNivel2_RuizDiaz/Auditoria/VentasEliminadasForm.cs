@@ -81,7 +81,9 @@ namespace TPFinalNivel2_RuizDiaz.Auditoria
         {
             Titulo("FechaEliminacion", "Eliminada", "dd/MM/yyyy HH:mm", 130);
             Titulo("Responsable", "Quién la eliminó", null, 150);
-            Titulo("Usuario", "Usuario de Windows", null, 140);
+            // El usuario de Windows se sigue guardando en la base, pero no se muestra: "Quién la eliminó" es el nombre que escribió la persona.
+            if (_grilla.Columns["Usuario"] != null)
+                _grilla.Columns["Usuario"].Visible = false;
             Titulo("Equipo", "Equipo", null, 110);
             Titulo("IdVenta", "Venta Nº", null, 70);
             Titulo("FechaVenta", "Fecha de la venta", "dd/MM/yyyy HH:mm", 130);
