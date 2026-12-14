@@ -141,6 +141,7 @@ namespace TPFinalNivel2_RuizDiaz
             AgregarAtajoABarra(flujo, "← →", "forma de pago");
             AgregarAtajoABarra(flujo, "5 *", "cantidad");
             AgregarAtajoABarra(flujo, "Ctrl+F", "fiados");
+            AgregarAtajoABarra(flujo, "Ctrl+M", "modificar artículo");
             AgregarAtajoABarra(flujo, "Esc", "salir");
 
             barra.Controls.Add(flujo);
@@ -354,6 +355,8 @@ namespace TPFinalNivel2_RuizDiaz
             return tarjeta;
         }
 
+        private BotonPlano btnModificarArticulo;
+
         private Control ConstruirBotones()
         {
             var pila = new TableLayoutPanel
@@ -368,6 +371,10 @@ namespace TPFinalNivel2_RuizDiaz
             pila.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
             EstilizarBoton(BtnFiados, "Fiados", "Ctrl+F", VarianteBoton.Secundario, 40, 8);
+            // Modificar un artículo sin salir de la venta (cambió un precio, un nombre, el stock...). No toma el foco del teclado.
+            btnModificarArticulo = new BotonPlano { Name = "btnModificarArticulo", TabStop = false };
+            btnModificarArticulo.Click += (s, e) => ModificarArticuloDesdeLaCaja();
+            EstilizarBoton(btnModificarArticulo, "Modificar artículo", "Ctrl+M", VarianteBoton.Secundario, 40, 8);
             EstilizarBoton(btnEliminarArticulo, "Quitar artículo", "Supr", VarianteBoton.Peligro, 40, 8);
             EstilizarBoton(Btn_Total, "COBRAR", "Enter", VarianteBoton.Exito, 52, 0);
             Btn_Total.Font = Tema.Fuente(14f, true);
@@ -375,9 +382,11 @@ namespace TPFinalNivel2_RuizDiaz
             pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             pila.Controls.Add(BtnFiados, 0, 0);
             pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            pila.Controls.Add(btnEliminarArticulo, 0, 1);
+            pila.Controls.Add(btnModificarArticulo, 0, 1);
             pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            pila.Controls.Add(Btn_Total, 0, 2);
+            pila.Controls.Add(btnEliminarArticulo, 0, 2);
+            pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            pila.Controls.Add(Btn_Total, 0, 3);
             return pila;
         }
 

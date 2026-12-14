@@ -80,7 +80,8 @@ namespace TPFinalNivel2_RuizDiaz.Auditoria
         private void ArmarColumnas()
         {
             Titulo("FechaEliminacion", "Eliminada", "dd/MM/yyyy HH:mm", 130);
-            Titulo("Usuario", "Quién", null, 150);
+            Titulo("Responsable", "Quién la eliminó", null, 150);
+            Titulo("Usuario", "Usuario de Windows", null, 140);
             Titulo("Equipo", "Equipo", null, 110);
             Titulo("IdVenta", "Venta Nº", null, 70);
             Titulo("FechaVenta", "Fecha de la venta", "dd/MM/yyyy HH:mm", 130);

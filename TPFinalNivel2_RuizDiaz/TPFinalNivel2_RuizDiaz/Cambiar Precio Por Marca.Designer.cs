@@ -73,7 +73,7 @@
             // 
             // BtnAceptar
             // 
-            this.BtnAceptar.Location = new System.Drawing.Point(377, 622);
+            this.BtnAceptar.Location = new System.Drawing.Point(377, 662);
             this.BtnAceptar.Name = "BtnAceptar";
             this.BtnAceptar.Size = new System.Drawing.Size(252, 23);
             this.BtnAceptar.TabIndex = 4;
@@ -269,7 +269,7 @@
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
-            this.ClientSize = new System.Drawing.Size(898, 669);
+            this.ClientSize = new System.Drawing.Size(898, 712);
             this.Controls.Add(this.lblPorcenOCifra);
             this.Controls.Add(this.lblStock);
             this.Controls.Add(this.lblStockEntrante);

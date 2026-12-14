@@ -254,6 +254,13 @@ namespace TPFinalNivel2_RuizDiaz
                 e.SuppressKeyPress = true;
             }
 
+            else if (e.KeyCode == Keys.M && e.Control)
+            {
+                ModificarArticuloDesdeLaCaja();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+
             // Agregá esto en el KeyDown de codigo_Producto, junto a los otros else if:
 
             else if (e.KeyCode == Keys.Up || e.KeyCode == Keys.Down)
@@ -480,6 +487,101 @@ namespace TPFinalNivel2_RuizDiaz
             ListaDeudores lista = new ListaDeudores();
             lista.ShowDialog();
             codigo_Producto.Select();
+        }
+
+        // Modifica un artículo sin salir de la venta (cambió el precio, el nombre, el stock...). Si hay un código escrito se
+        // modifica ese artículo; si no, el que está elegido en la lista. Al guardar, lo que ya está cargado en la venta
+        // se actualiza con los datos nuevos y el total se recalcula.
+        private void ModificarArticuloDesdeLaCaja()
+        {
+            try
+            {
+                ArticuloNegocio negocio = new ArticuloNegocio();
+                string codigo = codigo_Producto.Text.Trim();
+                Articulos articulo;
+
+                if (codigo.Length > 0)
+                {
+                    articulo = negocio.ObtenerCompletoPorCodigo(codigo);
+                    if (articulo == null)
+                    {
+                        MessageBox.Show("No existe un artículo con el código \"" + codigo + "\".", "Modificar artículo",
+                                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+                }
+                else
+                {
+                    Articulos elegido = DgvRegistradora.CurrentRow != null ? DgvRegistradora.CurrentRow.DataBoundItem as Articulos : null;
+                    if (elegido == null)
+                    {
+                        MessageBox.Show("Elegí un artículo de la lista, o escribí su código, y volvé a pedir Modificar artículo.",
+                                        "Modificar artículo", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        return;
+                    }
+
+                    // Se trabaja con una copia leída de la base: si el cajero cancela, lo cargado en la venta no cambia.
+                    articulo = negocio.ObtenerCompletoPorId(elegido.Id);
+                    if (articulo == null)
+                    {
+                        MessageBox.Show("Ese artículo ya no existe en la base de datos.", "Modificar artículo",
+                                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+                }
+
+                DialogResult resultado;
+                using (AltaArticulo pantalla = new AltaArticulo(articulo))
+                    resultado = pantalla.ShowDialog(this);
+
+                if (resultado == DialogResult.OK)
+                {
+                    ActualizarArticuloEnLaVenta(articulo);
+                    codigo_Producto.Clear();
+                }
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Registrar(ex, "Modificar artículo desde la caja");
+                MessageBox.Show("No se pudo modificar el artículo: " + ex.Message, "Modificar artículo",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            finally
+            {
+                codigo_Producto.Focus();
+            }
+        }
+
+        // Reemplaza, en lo que ya está cargado en la venta, todas las unidades de ese artículo por sus datos nuevos
+        // y recalcula el total (el cajero ve el precio nuevo al instante).
+        private void ActualizarArticuloEnLaVenta(Articulos actualizado)
+        {
+            bool estabaEnLaVenta = false;
+            for (int i = 0; i < listaArticulos.Count; i++)
+            {
+                if (listaArticulos[i].Id == actualizado.Id)
+                {
+                    listaArticulos[i] = actualizado;
+                    estabaEnLaVenta = true;
+                }
+            }
+
+            if (!estabaEnLaVenta)
+                return;
+
+            int filaElegida = DgvRegistradora.CurrentRow != null ? DgvRegistradora.CurrentRow.Index : -1;
+
+            total_acumulado = listaArticulos.Sum(a => a.Precio);
+            lbl_precio.Text = total_acumulado.ToString("C");
+            cargar();
+
+            if (filaElegida >= 0 && filaElegida < DgvRegistradora.Rows.Count)
+            {
+                DgvRegistradora.Rows[filaElegida].Selected = true;
+                DataGridViewCell celda = DgvRegistradora.Rows[filaElegida].Cells.Cast<DataGridViewCell>().FirstOrDefault(c => c.Visible);
+                if (celda != null)
+                    DgvRegistradora.CurrentCell = celda;
+            }
         }
 
         private bool MultiplicadorPendiente()
