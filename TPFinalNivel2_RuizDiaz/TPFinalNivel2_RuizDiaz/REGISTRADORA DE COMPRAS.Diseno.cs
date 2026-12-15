@@ -25,7 +25,7 @@ namespace TPFinalNivel2_RuizDiaz
             BackColor = Tema.Fondo;
             Font = Tema.Fuente(10f);
             FormBorderStyle = FormBorderStyle.Sizable;
-            MinimumSize = new Size(1100, 640);
+            MinimumSize = new Size(900, 520);   // más chico que antes: en pantallas bajas una ventana mínima mayor al área útil tapaba la barra de tareas
             StartPosition = FormStartPosition.CenterScreen;
             WindowState = FormWindowState.Maximized;
 
@@ -221,8 +221,104 @@ namespace TPFinalNivel2_RuizDiaz
             derecha.Controls.Add(ConstruirTarjetaTotal(), 0, 2);
             derecha.Controls.Add(ConstruirBotones(), 0, 3);
 
+            // En pantallas bajas (notebooks de 768 px de alto, con la barra de tareas y los márgenes de Windows) el total quedaba
+            // aplastado y el importe cortado: la columna se compacta cuando no alcanza el alto.
+            _columnaDerecha = derecha;
+            derecha.Resize += (s, e) => AjustarDisposicionSegunAlto();
+            AjustarDisposicionSegunAlto();
+
             raiz.Controls.Add(derecha, 1, 0);
             return raiz;
+        }
+
+        private TableLayoutPanel _columnaDerecha;
+        private TableLayoutPanel _pilaBotones;
+        private TarjetaPanel _tarjetaCodigo, _tarjetaPago, _tarjetaTotal;
+        private bool? _disposicionCompacta;
+
+        // Alto que necesita la disposición normal: código 118 + pago 130 + cuatro botones apilados 196 + un total que se lea bien (125).
+        private const int AltoNecesarioDisposicionNormal = 118 + 130 + 196 + 125;
+
+        private void AjustarDisposicionSegunAlto()
+        {
+            if (_columnaDerecha == null || _pilaBotones == null || _tarjetaTotal == null)
+                return;
+            if (_columnaDerecha.Height <= 0)
+                return;   // todavía sin medidas (la ventana no se mostró)
+
+            bool compacta = _columnaDerecha.Height < AltoNecesarioDisposicionNormal;
+            if (_disposicionCompacta == compacta)
+                return;
+            _disposicionCompacta = compacta;
+
+            _columnaDerecha.SuspendLayout();
+            _pilaBotones.SuspendLayout();
+
+            // Tarjetas: en modo compacto se achica el espacio sobre y bajo el contenido.
+            Padding relleno = compacta ? new Padding(16, 34, 16, 6) : new Padding(16, 46, 16, 16);
+            _tarjetaCodigo.Padding = relleno;
+            _tarjetaPago.Padding = relleno;
+            _tarjetaTotal.Padding = relleno;
+            _columnaDerecha.RowStyles[0].Height = compacta ? 98 : 118;
+            _columnaDerecha.RowStyles[1].Height = compacta ? 118 : 130;
+
+            // Botones: normal = uno debajo del otro; compacto = Fiados y Modificar lado a lado, y más bajos.
+            int alto = compacta ? 36 : 40;
+            int margen = compacta ? 6 : 8;
+            foreach (BotonPlano b in new[] { BtnFiados, btnModificarArticulo, btnEliminarArticulo })
+                b.Height = alto;
+            Btn_Total.Height = compacta ? 46 : 52;
+
+            if (compacta)
+            {
+                _pilaBotones.SetColumnSpan(BtnFiados, 1);
+                _pilaBotones.SetColumnSpan(btnModificarArticulo, 1);
+                _pilaBotones.SetCellPosition(btnModificarArticulo, new TableLayoutPanelCellPosition(1, 0));
+                _pilaBotones.SetCellPosition(btnEliminarArticulo, new TableLayoutPanelCellPosition(0, 1));
+                _pilaBotones.SetCellPosition(Btn_Total, new TableLayoutPanelCellPosition(0, 2));
+                BtnFiados.Margin = new Padding(0, 0, 4, margen);
+                btnModificarArticulo.Margin = new Padding(4, 0, 0, margen);
+            }
+            else
+            {
+                _pilaBotones.SetCellPosition(Btn_Total, new TableLayoutPanelCellPosition(0, 3));
+                _pilaBotones.SetCellPosition(btnEliminarArticulo, new TableLayoutPanelCellPosition(0, 2));
+                _pilaBotones.SetCellPosition(btnModificarArticulo, new TableLayoutPanelCellPosition(0, 1));
+                _pilaBotones.SetColumnSpan(btnModificarArticulo, 2);
+                _pilaBotones.SetColumnSpan(BtnFiados, 2);
+                BtnFiados.Margin = new Padding(0, 0, 0, margen);
+                btnModificarArticulo.Margin = new Padding(0, 0, 0, margen);
+            }
+            btnEliminarArticulo.Margin = new Padding(0, 0, 0, margen);
+
+            _pilaBotones.ResumeLayout(true);
+            _columnaDerecha.ResumeLayout(true);
+            AjustarFuenteDelTotal();
+        }
+
+        // El importe usa la letra más grande (hasta 34 pt) que entre en el recuadro: con totales largos o en ventanas bajas
+        // ya no queda cortado arriba ni a los costados.
+        private void AjustarFuenteDelTotal()
+        {
+            if (lbl_precio == null || lbl_precio.ClientSize.Width <= 0 || lbl_precio.ClientSize.Height <= 0)
+                return;
+
+            Size disponible = lbl_precio.ClientSize;
+            float elegido = 14f;
+            for (float puntos = 34f; puntos >= 14f; puntos -= 2f)
+            {
+                Size medida = TextRenderer.MeasureText(lbl_precio.Text, Tema.Fuente(puntos, true), new Size(int.MaxValue, int.MaxValue),
+                                                       TextFormatFlags.NoPadding);
+                if (medida.Width <= disponible.Width - 6 && medida.Height <= disponible.Height)
+                {
+                    elegido = puntos;
+                    break;
+                }
+            }
+
+            Font fuente = Tema.Fuente(elegido, true);
+            if (!ReferenceEquals(lbl_precio.Font, fuente))
+                lbl_precio.Font = fuente;
         }
 
         // Campo con borde fino redondeado que se pone azul (y más grueso) cuando tiene el foco del teclado.
@@ -288,6 +384,7 @@ namespace TPFinalNivel2_RuizDiaz
             lblAvisoCantidad.VisibleChanged += (s, e) => acomodar();
 
             tarjeta.Controls.Add(_campoCodigo);
+            _tarjetaCodigo = tarjeta;
             return tarjeta;
         }
 
@@ -328,6 +425,7 @@ namespace TPFinalNivel2_RuizDiaz
             // En un panel con Dock=Top el último agregado queda arriba: el campo arriba, el recargo debajo.
             tarjeta.Controls.Add(LblRecargo);
             tarjeta.Controls.Add(_campoPago);
+            _tarjetaPago = tarjeta;
             return tarjeta;
         }
 
@@ -341,7 +439,7 @@ namespace TPFinalNivel2_RuizDiaz
                 ColorFondo = Tema.MenuFondo,
                 ColorBorde = Tema.MenuFondo,
                 ColorTitulo = Tema.MenuTextoSuave,
-                MinimumSize = new Size(0, 104)
+                MinimumSize = new Size(0, 60)
             };
 
             lbl_precio.AutoSize = false;
@@ -352,7 +450,12 @@ namespace TPFinalNivel2_RuizDiaz
             lbl_precio.TextAlign = ContentAlignment.MiddleRight;
             lbl_precio.Text = 0m.ToString("C");
 
+            // El tamaño de letra se adapta al recuadro (y al largo del importe) cada vez que cambia el texto o el tamaño.
+            lbl_precio.TextChanged += (s, e) => AjustarFuenteDelTotal();
+            tarjeta.Resize += (s, e) => AjustarFuenteDelTotal();
+
             tarjeta.Controls.Add(lbl_precio);
+            _tarjetaTotal = tarjeta;
             return tarjeta;
         }
 
@@ -365,11 +468,14 @@ namespace TPFinalNivel2_RuizDiaz
                 Dock = DockStyle.Fill,
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 1,
+                ColumnCount = 2,
                 BackColor = Tema.Fondo,
                 Margin = Padding.Empty
             };
-            pila.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            // Dos columnas: normalmente cada botón ocupa las dos; en pantallas bajas Fiados y Modificar van lado a lado.
+            pila.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            pila.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50));
+            _pilaBotones = pila;
 
             EstilizarBoton(BtnFiados, "Fiados", "Ctrl+F", VarianteBoton.Secundario, 40, 8);
             // Modificar un artículo sin salir de la venta (cambió un precio, un nombre, el stock...). No toma el foco del teclado.
@@ -382,12 +488,16 @@ namespace TPFinalNivel2_RuizDiaz
 
             pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             pila.Controls.Add(BtnFiados, 0, 0);
+            pila.SetColumnSpan(BtnFiados, 2);
             pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             pila.Controls.Add(btnModificarArticulo, 0, 1);
+            pila.SetColumnSpan(btnModificarArticulo, 2);
             pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             pila.Controls.Add(btnEliminarArticulo, 0, 2);
+            pila.SetColumnSpan(btnEliminarArticulo, 2);
             pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             pila.Controls.Add(Btn_Total, 0, 3);
+            pila.SetColumnSpan(Btn_Total, 2);
             return pila;
         }
 
