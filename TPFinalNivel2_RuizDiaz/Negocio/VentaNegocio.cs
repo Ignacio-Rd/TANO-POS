@@ -15,34 +15,18 @@ namespace Negocio_
 
         public List<Ventas> Listar_ventas()
         {
-            List<Ventas> lista = new List<Ventas>();
-
             AccesoDATOS datos = new AccesoDATOS();
 
             try
             {
-
-                datos.SetearConsulta("select V.Id, Fecha, Total, M.metodo_pago as MetodoPago, V.id_metodo AS IdMetodo from Ventas V,  metodos_de_pago M where V.id_metodo = M.id_metodo ORDER BY V.Fecha DESC;" +
-                    " ");
+                datos.SetearConsulta(ColumnasDeVentaConPagos + @"
+            FROM Ventas V
+            INNER JOIN vw_PagosVenta PV ON PV.IdVenta = V.Id
+            INNER JOIN metodos_de_pago M ON M.id_metodo = PV.id_metodo
+            ORDER BY V.Fecha DESC, V.Id DESC, PV.Orden;");
                 datos.EjecutarLectura();
 
-                while (datos.Lector.Read())
-                {
-
-                    Ventas aux = new Ventas();
-                    aux.Id = (int)datos.Lector["Id"];
-                    aux.Fecha = (DateTime)datos.Lector["Fecha"];
-                    aux.Total = (decimal)datos.Lector["Total"];
-                    aux.Id_metodo = (int)datos.Lector["Idmetodo"];
-                    aux.metododepago = new Metodo_de_pago();
-                    aux.metododepago.MetodoPago = (string)datos.Lector["Metodopago"];
-
-                    lista.Add(aux);
-                }
-
-                return lista;
-
-
+                return LeerVentasConPagos(datos.Lector);
             }
             catch (Exception)
             {
@@ -54,6 +38,66 @@ namespace Negocio_
                 datos.CerrarConexion();
             }
 
+        }
+
+        // Una fila por PARTE DE PAGO (una venta pagada con dos medios ocupa dos filas): ventas y cobros de deudores
+        // comparten las mismas columnas para poder unirse. Las ventas históricas tienen una sola parte, derivada de Ventas.
+        private const string ColumnasDeVentaConPagos = @"
+            SELECT V.Id, V.Fecha, V.Total, V.IdCliente, V.id_metodo, CAST(0 AS bit) AS EsCobro,
+                   PV.Orden, PV.id_metodo AS IdMetodoPago, M.metodo_pago AS MetodoPago,
+                   PV.MontoBase, PV.Porcentaje, PV.Recargo, PV.Total AS TotalPago, PV.EsHistorica";
+
+        private const string ColumnasDeCobroDeudor = @"
+            SELECT P.Id, P.Fecha, P.Monto AS Total, P.IdCliente, P.IdMetodoPago AS id_metodo, CAST(1 AS bit) AS EsCobro,
+                   1 AS Orden, P.IdMetodoPago, M.metodo_pago AS MetodoPago,
+                   CAST(NULL AS decimal(18,2)) AS MontoBase, CAST(NULL AS decimal(5,2)) AS Porcentaje, CAST(NULL AS decimal(18,2)) AS Recargo,
+                   P.Monto AS TotalPago, CAST(1 AS bit) AS EsHistorica";
+
+        // Arma las ventas (con sus pagos) a partir de las filas por parte de pago, que llegan juntas y ordenadas.
+        // El medio de la venta es el principal (Ventas.id_metodo); si hay varios, el nombre los lista a todos.
+        private static List<Ventas> LeerVentasConPagos(SqlDataReader lector)
+        {
+            var lista = new List<Ventas>();
+            Ventas actual = null;
+
+            while (lector.Read())
+            {
+                int id = (int)lector["Id"];
+                bool esCobro = (bool)lector["EsCobro"];
+
+                if (actual == null || actual.Id != id || actual.EsCobroDeuda != esCobro)
+                {
+                    actual = new Ventas
+                    {
+                        Id = id,
+                        Fecha = (DateTime)lector["Fecha"],
+                        Total = (decimal)lector["Total"],
+                        Id_metodo = (int)lector["id_metodo"],
+                        IdCliente = lector["IdCliente"] == DBNull.Value ? (int?)null : Convert.ToInt32(lector["IdCliente"]),
+                        EsCobroDeuda = esCobro,
+                        metododepago = new Metodo_de_pago()
+                    };
+                    lista.Add(actual);
+                }
+
+                decimal totalParte = (decimal)lector["TotalPago"];
+                actual.Pagos.Add(new PagoVenta
+                {
+                    Orden = Convert.ToInt32(lector["Orden"]),
+                    IdMetodo = Convert.ToInt32(lector["IdMetodoPago"]),
+                    Metodo = (string)lector["MetodoPago"],
+                    MontoBase = lector["MontoBase"] == DBNull.Value ? totalParte : (decimal)lector["MontoBase"],
+                    Porcentaje = lector["Porcentaje"] == DBNull.Value ? 0m : (decimal)lector["Porcentaje"],
+                    Recargo = lector["Recargo"] == DBNull.Value ? 0m : (decimal)lector["Recargo"],
+                    Total = totalParte,
+                    EsHistorica = (bool)lector["EsHistorica"]
+                });
+            }
+
+            foreach (Ventas venta in lista)
+                venta.metododepago.MetodoPago = PagoVenta.NombresDeMedios(venta.Pagos);
+
+            return lista;
         }
 
 
@@ -154,55 +198,32 @@ namespace Negocio_
 
         public List<Ventas> FiltrarFecha(DateTime fecha)
         {
-            List<Ventas> lista = new List<Ventas>();
             AccesoDATOS datos = new AccesoDATOS();
 
             try
             {
-                // Usamos UNION ALL para juntar Ventas Reales + Cobros de Deudores
+                // Usamos UNION ALL para juntar Ventas Reales (una fila por parte de pago) + Cobros de Deudores
                 string consulta = @"
-            -- 1. Traer Ventas que NO sean FIADO
-            SELECT V.Id, V.Fecha, V.Total, V.id_metodo, M.metodo_pago AS Metodopago, CAST(0 AS bit) AS EsCobro 
-            FROM Ventas V 
-            INNER JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo 
-            WHERE CONVERT(date, V.Fecha) = @fecha 
-            
+            -- 1. Traer las ventas del día (incluye el FIADO, que el desglose separa)" + ColumnasDeVentaConPagos + @"
+            FROM Ventas V
+            INNER JOIN vw_PagosVenta PV ON PV.IdVenta = V.Id
+            INNER JOIN metodos_de_pago M ON M.id_metodo = PV.id_metodo
+            WHERE CONVERT(date, V.Fecha) = @fecha
 
             UNION ALL
 
-            -- 2. Traer Cobros de Deudores (como si fueran una venta más de ingreso)
-            SELECT P.Id, P.Fecha, P.Monto as Total, P.IdMetodoPago, M.metodo_pago AS Metodopago, CAST(1 AS bit) AS EsCobro
+            -- 2. Traer Cobros de Deudores (como si fueran una venta más de ingreso)" + ColumnasDeCobroDeudor + @"
             FROM PAGOS_DEUDORES P
             INNER JOIN metodos_de_pago M ON P.IdMetodoPago = M.id_metodo
             WHERE CONVERT(date, P.Fecha) = @fecha
-            
-            ORDER BY Fecha DESC;";
+
+            ORDER BY Fecha DESC, EsCobro, Id DESC, Orden;";
 
                 datos.SetearConsulta(consulta);
                 datos.setearParametro("@fecha", fecha.Date);
                 datos.EjecutarLectura();
 
-                while (datos.Lector.Read())
-                {
-                    Ventas aux = new Ventas();
-                    aux.Id = (int)datos.Lector["Id"];
-                    aux.Fecha = (DateTime)datos.Lector["Fecha"];
-                    aux.Total = (decimal)datos.Lector["Total"];
-                    aux.Id_metodo = (int)datos.Lector["id_metodo"];
-                    aux.metododepago = new Metodo_de_pago();
-                    aux.metododepago.MetodoPago = (string)datos.Lector["Metodopago"];
-                    aux.EsCobroDeuda = (bool)datos.Lector["EsCobro"];
-
-                    // Opcional: Podés marcar los cobros de deuda con un texto especial si querés
-                    // if (datos.Lector["Metodopago"].ToString() == "Efectivo") { ... }
-
-                    lista.Add(aux);
-                }
-
-                // Según tu reporte de cierre de caja, el saldo real es la diferencia histórica
-               
-
-                return lista;
+                return LeerVentasConPagos(datos.Lector);
             }
 
 
@@ -214,46 +235,35 @@ namespace Negocio_
 
         public List<Ventas> ConsultaRango(DateTime horainicio, DateTime horafin, out decimal deudaHistorica)
         {
-            List<Ventas> lista = new List<Ventas>();
+            List<Ventas> lista;
             AccesoDATOS datos = new AccesoDATOS();
             deudaHistorica = 0;
 
             try
             {
-                // Usamos UNION ALL para juntar Ventas Reales + Cobros de Deudores en el rango horario
+                // Usamos UNION ALL para juntar Ventas Reales (una fila por parte de pago) + Cobros de Deudores en el rango horario
                 string consulta = @"
-            -- 1. Traer Ventas del rango
-            SELECT V.Id, V.Fecha, V.Total, V.id_metodo, M.metodo_pago AS Metodopago, CAST(0 AS bit) AS EsCobro 
-            FROM Ventas V 
-            INNER JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo 
+            -- 1. Traer Ventas del rango" + ColumnasDeVentaConPagos + @"
+            FROM Ventas V
+            INNER JOIN vw_PagosVenta PV ON PV.IdVenta = V.Id
+            INNER JOIN metodos_de_pago M ON M.id_metodo = PV.id_metodo
             WHERE V.Fecha BETWEEN @HoraInicio AND @HoraFin
 
             UNION ALL
 
-            -- 2. Traer Cobros de Deudores del rango
-            SELECT P.Id, P.Fecha, P.Monto as Total, P.IdMetodoPago, M.metodo_pago AS Metodopago, CAST(1 AS bit) AS EsCobro
+            -- 2. Traer Cobros de Deudores del rango" + ColumnasDeCobroDeudor + @"
             FROM PAGOS_DEUDORES P
             INNER JOIN metodos_de_pago M ON P.IdMetodoPago = M.id_metodo
             WHERE P.Fecha BETWEEN @HoraInicio AND @HoraFin
-            
-            ORDER BY Fecha DESC;";
+
+            ORDER BY Fecha DESC, EsCobro, Id DESC, Orden;";
 
                 datos.SetearConsulta(consulta);
                 datos.setearParametro("@HoraInicio", horainicio);
                 datos.setearParametro("@HoraFin", horafin);
                 datos.EjecutarLectura();
 
-                while (datos.Lector.Read())
-                {
-                    Ventas aux = new Ventas();
-                    aux.Id = (int)datos.Lector["Id"];
-                    aux.Fecha = (DateTime)datos.Lector["Fecha"];
-                    aux.Total = (decimal)datos.Lector["Total"];
-                    aux.Id_metodo = (int)datos.Lector["id_metodo"];
-                    aux.metododepago = new Metodo_de_pago { MetodoPago = (string)datos.Lector["Metodopago"] };
-                    aux.EsCobroDeuda = (bool)datos.Lector["EsCobro"];
-                    lista.Add(aux);
-                }
+                lista = LeerVentasConPagos(datos.Lector);
                 datos.Lector.Close();
                 datos.CerrarConexion(); // <--- HAY QUE CERRARLA PARA PODER VOLVER A ABRIRLA ABAJO
                                         // -----------------------
@@ -300,10 +310,10 @@ namespace Negocio_
             {
                 datos.SetearConsulta(@"
                     SELECT
-                      ISNULL((SELECT SUM(V.Total)
-                              FROM Ventas V
-                              INNER JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo
-                              WHERE V.Fecha >= @inicio AND V.Fecha < @fin AND M.metodo_pago <> 'FIADO'), 0)
+                      ISNULL((SELECT SUM(PV.Total)
+                              FROM vw_PagosVenta PV
+                              INNER JOIN metodos_de_pago M ON PV.id_metodo = M.id_metodo
+                              WHERE PV.Fecha >= @inicio AND PV.Fecha < @fin AND M.metodo_pago <> 'FIADO'), 0)
                       +
                       ISNULL((SELECT SUM(P.Monto)
                               FROM PAGOS_DEUDORES P

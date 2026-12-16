@@ -352,9 +352,11 @@ namespace TPFinalNivel2_RuizDiaz
             MostrarDesglose(lista);
 
             // Lo realmente cobrado: todo menos el fiado.
+            // (en un pago mixto cada parte cuenta con su medio: no hay una venta "mitad fiada")
             decimal totalRealEntrante = lista
-                .Where(x => NombreDeMetodo(x) != MetodoFiado)
-                .Sum(x => x.Total);
+                .SelectMany(PartesDeLaVenta)
+                .Where(p => p.Key != MetodoFiado)
+                .Sum(p => p.Value);
 
             lblRecaudacionTotal.Text = totalRealEntrante.ToString("C2");
             lblRecaudacionTotal.ForeColor = totalRealEntrante > 0 ? Color.DarkGreen : Color.DarkRed;
@@ -386,6 +388,21 @@ namespace TPFinalNivel2_RuizDiaz
             return string.IsNullOrWhiteSpace(nombre) ? "(sin método)" : nombre;
         }
 
+        // Lo que cada venta aportó a cada medio de pago: una entrada por parte del pago (una venta pagada con Efectivo y
+        // Mercado Pago aporta a los dos). Los cobros de deudores y las ventas sin partes cuentan con su único medio.
+        private static IEnumerable<KeyValuePair<string, decimal>> PartesDeLaVenta(Ventas venta)
+        {
+            if (venta.Pagos != null && venta.Pagos.Count > 0)
+            {
+                foreach (PagoVenta pago in venta.Pagos)
+                    yield return new KeyValuePair<string, decimal>(string.IsNullOrWhiteSpace(pago.Metodo) ? "(sin método)" : pago.Metodo, pago.Total);
+            }
+            else
+            {
+                yield return new KeyValuePair<string, decimal>(NombreDeMetodo(venta), venta.Total);
+            }
+        }
+
         // Agrupa las ventas por método de pago y muestra "Nombre =" con su total debajo. El fiado va al final.
         private void MostrarDesglose(List<Ventas> lista)
         {
@@ -411,8 +428,9 @@ namespace TPFinalNivel2_RuizDiaz
             else
             {
                 var porMetodo = lista
-                    .GroupBy(NombreDeMetodo)
-                    .Select(g => new { Metodo = g.Key, Total = g.Sum(x => x.Total) })
+                    .SelectMany(PartesDeLaVenta)
+                    .GroupBy(p => p.Key)
+                    .Select(g => new { Metodo = g.Key, Total = g.Sum(p => p.Value) })
                     .OrderBy(x => x.Metodo == MetodoFiado)
                     .ThenBy(x => x.Metodo);
 
@@ -459,6 +477,23 @@ namespace TPFinalNivel2_RuizDiaz
 
         }
 
+        private static IEnumerable<Venta_Por_Producto> FilasDePago(Ventas venta)
+        {
+            foreach (PagoVenta pago in venta.Pagos.OrderBy(p => p.Orden))
+            {
+                yield return new Venta_Por_Producto
+                {
+                    IdVenta = venta.Id,
+                    Fecha = venta.Fecha,
+                    Producto = "PAGO · " + pago.Descripcion,
+                    Cantidad = 0,
+                    PrecioUnitario = pago.MontoBase,
+                    Recargo = pago.Recargo,
+                    ImporteLinea = pago.Total
+                };
+            }
+        }
+
         private void DgvVentas_SelectionChanged(object sender, EventArgs e)
         {
 
@@ -469,7 +504,15 @@ namespace TPFinalNivel2_RuizDiaz
             {
                 Venta_Por_Producto_Negocio negocio = new Venta_Por_Producto_Negocio();
                 int IdSeleccionado = Convert.ToInt32(DgvVentas.CurrentRow.Cells["Id"].Value);
-                DGVVentas_Agrupadas.DataSource = negocio.ObtenerDetallePorId(IdSeleccionado);
+                List<Venta_Por_Producto> detalle = negocio.ObtenerDetallePorId(IdSeleccionado);
+
+                // Una venta pagada con varios medios lista, debajo de los productos, cada parte del pago con su propio recargo.
+                // (Las filas de pago no son productos: llevan "PAGO ·" en el nombre y cantidad 0.)
+                Ventas seleccionada = DgvVentas.CurrentRow.DataBoundItem as Ventas;
+                if (seleccionada != null && !seleccionada.EsCobroDeuda && seleccionada.EsPagoMixto)
+                    detalle.AddRange(FilasDePago(seleccionada));
+
+                DGVVentas_Agrupadas.DataSource = detalle;
                 OcultarColumnasDgvAgrup();
             }
             catch { }

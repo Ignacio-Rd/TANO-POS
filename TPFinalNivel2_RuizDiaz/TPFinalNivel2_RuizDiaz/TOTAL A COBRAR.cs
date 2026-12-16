@@ -64,11 +64,21 @@ namespace TPFinalNivel2_RuizDiaz
             if (_ticketParaImprimir != null || _guardando)
                 return _ticketParaImprimir != null;
 
+            // Pago mixto: no se guarda hasta que todo el importe esté repartido entre los medios.
+            if (_mixtoActivo && !_mixto.Completa)
+            {
+                MostrarAviso("Falta repartir $ " + _mixto.Saldo.ToString("N2") + " de la compra: elegí otro medio y Enter.", true);
+                _txtMonto.Focus();
+                return false;
+            }
+
             _guardando = true;
             try
             {
-                ResultadoVenta resultado = new VentaNegocio().RegistrarVentaCompleta(
-                    _listaArticulos, metodopago, _nombreMetodo, _subtotalSinRecargo, totalacum);
+                ResultadoVenta resultado = _mixtoActivo
+                    ? new VentaNegocio().RegistrarVentaMixta(_listaArticulos, _mixto.ParaGuardar())
+                    : new VentaNegocio().RegistrarVentaCompleta(
+                        _listaArticulos, metodopago, _nombreMetodo, _subtotalSinRecargo, totalacum);
 
                 idventagenerada = resultado.IdVenta;
                 _ticketParaImprimir = resultado.Ticket;
@@ -147,8 +157,34 @@ namespace TPFinalNivel2_RuizDiaz
             e.Graphics.DrawString($"SUBTOTAL: {ticket.total.ToString("C")}", fontTotal, Brushes.Black, x, y);
             y += lineHeight;
 
-            e.Graphics.DrawString($"RECARGO/IMP ({ticket.impuestos}): {(ticket.TotalFinal - ticket.total).ToString("C")}", fontTotal, Brushes.Black, x, y);
-            y += lineHeight * 2;
+            if (ticket.EsPagoMixto)
+            {
+                // Pago con varios medios: cada parte con su propio recargo (el recargo de un medio es solo sobre su parte).
+                e.Graphics.DrawString("FORMA DE PAGO:", fontNormal, Brushes.Black, x, y);
+                y += lineHeight;
+
+                foreach (PagoVenta pago in ticket.Pagos.OrderBy(p => p.Orden))
+                {
+                    string nombre = pago.Descripcion.Length > 20 ? pago.Descripcion.Substring(0, 20) : pago.Descripcion.PadRight(20);
+                    e.Graphics.DrawString(nombre + pago.Total.ToString("N2").PadLeft(12), fontNormal, Brushes.Black, x, y);
+                    y += lineHeight;
+
+                    if (pago.Recargo != 0m)
+                    {
+                        string detalle = "  (" + pago.MontoBase.ToString("N2") + (pago.Recargo > 0 ? " + rec. " : " - desc. ") + Math.Abs(pago.Recargo).ToString("N2") + ")";
+                        e.Graphics.DrawString(detalle, fontNormal, Brushes.Black, x, y);
+                        y += lineHeight;
+                    }
+                }
+
+                e.Graphics.DrawString($"RECARGO TOTAL: {(ticket.TotalFinal - ticket.total).ToString("C")}", fontTotal, Brushes.Black, x, y);
+                y += lineHeight * 2;
+            }
+            else
+            {
+                e.Graphics.DrawString($"RECARGO/IMP ({ticket.impuestos}): {(ticket.TotalFinal - ticket.total).ToString("C")}", fontTotal, Brushes.Black, x, y);
+                y += lineHeight * 2;
+            }
 
             e.Graphics.DrawString("TOTAL FINAL:", fontHeader, Brushes.Black, x, y);
             e.Graphics.DrawString(ticket.TotalFinal.ToString("C"), fontHeader, Brushes.Black, x + 100, y);
@@ -273,8 +309,25 @@ namespace TPFinalNivel2_RuizDiaz
 
         private void TOTAL_A_COBRAR_KeyDown(object sender, KeyEventArgs e)
         {
-           
-             if (e.KeyCode == Keys.Enter)
+            // Con el pago mixto abierto, el teclado (← → Enter Supr Esc) es de la carga de pagos.
+            if (_mixtoActivo)
+            {
+                if (ManejarTeclaMixta(e))
+                {
+                    e.Handled = true;
+                    e.SuppressKeyPress = true;
+                }
+                return;
+            }
+
+            if (e.KeyCode == Keys.F2)
+            {
+                EntrarEnPagoMixto();
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
+
+            else if (e.KeyCode == Keys.Enter)
             {
                 button1_Click(sender, e);
                 e.Handled = true;

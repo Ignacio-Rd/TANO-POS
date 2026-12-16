@@ -354,5 +354,88 @@ BEGIN
 END
 GO
 
+-- ---------------------------------------------------------------
+-- 10. PAGOS MIXTOS (una venta puede pagarse con varios medios).
+--
+-- PagosVenta guarda UNA FILA POR MEDIO de cada venta nueva:
+--   MontoBase  = parte del subtotal de productos que se paga con ese medio (la suma de las filas = subtotal de la venta)
+--   Porcentaje = recargo/descuento del medio al momento de cobrar (queda congelado: si despues cambia el porcentaje
+--                del medio, la venta no cambia)
+--   Recargo    = ROUND(MontoBase * Porcentaje / 100, 2), por fila
+--   Total      = MontoBase + Recargo  = lo que entra a la caja por ese medio
+--   Ventas.Total = suma de los Total de sus filas. Ventas.id_metodo queda con el medio de mayor importe (el "principal"):
+--   asi cualquier consulta o version vieja del programa sigue viendo la venta.
+--
+-- Las ventas HISTORICAS (anteriores a este cambio) NO se tocan ni se copian: no tienen filas en PagosVenta y la vista
+-- vw_PagosVenta les deriva una fila desde Ventas.id_metodo y Ventas.Total (EsHistorica = 1; MontoBase y Recargo = NULL
+-- porque el subtotal original nunca se guardo). Todos los informes leen la vista, no la tabla.
+-- ---------------------------------------------------------------
+IF OBJECT_ID('dbo.PagosVenta', 'U') IS NULL
+CREATE TABLE dbo.PagosVenta (
+    Id         INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_PagosVenta PRIMARY KEY,
+    IdVenta    INT           NOT NULL CONSTRAINT FK_PagosVenta_Ventas  REFERENCES dbo.Ventas(Id) ON DELETE CASCADE,
+    Orden      TINYINT       NOT NULL,                 -- 1, 2, 3... en el orden en que se cargaron
+    id_metodo  INT           NOT NULL CONSTRAINT FK_PagosVenta_Metodo  REFERENCES dbo.metodos_de_pago(id_metodo),
+    MontoBase  DECIMAL(18,2) NOT NULL,
+    Porcentaje DECIMAL(5,2)  NOT NULL,
+    Recargo    DECIMAL(18,2) NOT NULL,
+    Total      DECIMAL(18,2) NOT NULL,
+    CONSTRAINT UQ_PagosVenta_Orden UNIQUE (IdVenta, Orden),
+    CONSTRAINT CK_PagosVenta_Total CHECK (Total = MontoBase + Recargo)
+);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_PagosVenta_Metodo' AND object_id = OBJECT_ID('dbo.PagosVenta'))
+    CREATE INDEX IX_PagosVenta_Metodo ON dbo.PagosVenta (id_metodo) INCLUDE (IdVenta, Total);
+GO
+
+-- Constancia de los pagos de una venta eliminada (la cabecera ya guarda los medios en MetodoPago).
+IF OBJECT_ID('dbo.VENTAS_ELIMINADAS_PAGOS', 'U') IS NULL
+CREATE TABLE dbo.VENTAS_ELIMINADAS_PAGOS (
+    Id          INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_VentasElimPagos PRIMARY KEY,
+    IdAuditoria INT           NOT NULL CONSTRAINT FK_VentasElimPagos_Auditoria REFERENCES dbo.VENTAS_ELIMINADAS(IdAuditoria) ON DELETE CASCADE,
+    Orden       INT           NOT NULL,
+    IdMetodo    INT           NULL,
+    MetodoPago  NVARCHAR(100) NULL,                    -- nombre al momento de borrar
+    MontoBase   DECIMAL(18,2) NULL,
+    Porcentaje  DECIMAL(5,2)  NULL,
+    Recargo     DECIMAL(18,2) NULL,
+    Total       DECIMAL(18,2) NOT NULL
+);
+GO
+
+-- Una fila por (venta, medio de pago): las nuevas salen de PagosVenta; las historicas se derivan de Ventas.
+IF OBJECT_ID('dbo.vw_PagosVenta', 'V') IS NOT NULL
+    DROP VIEW dbo.vw_PagosVenta;
+GO
+
+CREATE VIEW dbo.vw_PagosVenta AS
+    SELECT P.IdVenta,
+           V.Fecha,
+           CAST(P.Orden AS INT)     AS Orden,
+           P.id_metodo,
+           P.MontoBase,
+           P.Porcentaje,
+           P.Recargo,
+           P.Total,
+           CAST(0 AS BIT)           AS EsHistorica
+    FROM dbo.PagosVenta P
+    INNER JOIN dbo.Ventas V ON V.Id = P.IdVenta
+    UNION ALL
+    SELECT V.Id,
+           V.Fecha,
+           1,
+           V.id_metodo,
+           CAST(NULL AS DECIMAL(18,2)),
+           CAST(ISNULL(M.porcentaje, 0) AS DECIMAL(5,2)),
+           CAST(NULL AS DECIMAL(18,2)),
+           V.Total,
+           CAST(1 AS BIT)
+    FROM dbo.Ventas V
+    LEFT JOIN dbo.metodos_de_pago M ON M.id_metodo = V.id_metodo
+    WHERE V.id_metodo IS NOT NULL
+      AND NOT EXISTS (SELECT 1 FROM dbo.PagosVenta P WHERE P.IdVenta = V.Id);
+GO
+
 PRINT 'Base CATALOGO_DB_RECUPERADA lista.';
 GO

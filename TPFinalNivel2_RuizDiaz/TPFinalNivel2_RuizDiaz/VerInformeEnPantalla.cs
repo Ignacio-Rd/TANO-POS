@@ -155,7 +155,7 @@ namespace TPFinalNivel2_RuizDiaz
             // ══════════════════════════════════════════════
             if (_seccionActual == 0)
             {
-                if (Cortar(185)) return;
+                if (Cortar(215)) return;
 
                 g.DrawString("I. DISPONIBILIDAD EN EFECTIVO", fSub, Brushes.DodgerBlue, x, y); y += 30;
                 g.DrawLine(Pens.Gray, x, (int)y, x + anchoUtil, (int)y); y += 10;
@@ -177,6 +177,13 @@ namespace TPFinalNivel2_RuizDiaz
                 g.DrawString("TOTAL EFECTIVO NETO EN CAJA:", fSub, Brushes.Black, x + 5, y + 5);
                 g.DrawString($"{info.EfectivoNetoConFondo:C2}", fSub, Brushes.Black, x + anchoUtil - 110, y + 5);
                 y += 55;
+
+                // Las ventas pagadas con varios medios ya están sumadas a cada medio (la parte en efectivo está arriba).
+                if (info.VentasConPagoMixto > 0)
+                {
+                    g.DrawString($"Incluye la parte en efectivo de {info.VentasConPagoMixto} venta(s) con pago mixto.", fSmall, Brushes.DimGray, x + 20, y - 20);
+                    y += 15;
+                }
 
                 _seccionActual = 1;
             }

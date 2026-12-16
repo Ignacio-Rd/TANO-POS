@@ -14,6 +14,7 @@ namespace Dominio
         public decimal VentasFiadasNuevas { get; set; } // Lo que se llevaron sin pagar hoy
         public decimal SaldoHistorico { get; set; }     // El total que me debe todo el mundo
         public decimal PagosAProveedores { get; set; } // Lo que salió de la caja
+        public int VentasConPagoMixto { get; set; }     // Ventas pagadas con más de un medio (cada parte ya está en su medio)
 
         // Propiedad calculada: Lo que tenés que tener en la mano
         public decimal EfectivoTotalReal => EfectivoVentas;

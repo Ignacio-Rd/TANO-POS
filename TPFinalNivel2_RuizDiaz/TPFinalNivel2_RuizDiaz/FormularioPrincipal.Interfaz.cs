@@ -535,6 +535,7 @@ namespace TPFinalNivel2_RuizDiaz
             AgregarAtajo(lista, "5 *", "Cantidad antes del código");
             AgregarAtajo(lista, "↑ ↓   Supr", "Elegir y quitar un artículo");
             AgregarAtajo(lista, "←  →", "Cambiar la forma de pago");
+            AgregarAtajo(lista, "F2 al cobrar", "Pago mixto (varios medios)");
             AgregarAtajo(lista, "Ctrl+M", "Modificar un artículo");
             AgregarAtajo(lista, "Ctrl+F   Esc", "Fiados   /   salir de la venta");
 
