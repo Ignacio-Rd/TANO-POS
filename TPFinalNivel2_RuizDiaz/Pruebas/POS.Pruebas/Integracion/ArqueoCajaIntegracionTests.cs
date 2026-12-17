@@ -60,7 +60,40 @@ namespace POS.Pruebas.Integracion
             Assert.That(informe.GastosVariosEfectivo, Is.EqualTo(0m));
             Assert.That(informe.CobroDeudores, Is.EqualTo(0m));
             Assert.That(informe.VentasFiadasNuevas, Is.EqualTo(0m));
+            Assert.That(informe.EntregadoAlFiar, Is.EqualTo(0m));
             Assert.That(informe.DesgloseMetodos.Sum(m => m.Total), Is.EqualTo(0m));
+        }
+
+        // Fía una compra de $ 2.400 y en el momento entrega $ 1.000 en efectivo ("PAGA AHORA"): el cobro queda con el mismo
+        // cliente y la misma hora que la venta. Al fiado nuevo van $ 1.400, los $ 1.000 están en el efectivo y no se cuentan
+        // como cobranza de deudas viejas (si no, parecería que la deuda subió solo $ 400).
+        [Test]
+        public void FiadoConPagoAlFiar_AlFiadoVaSoloLoFiadoYLoEntregadoAlEfectivo()
+        {
+            int cliente = CrearCliente();
+            int otro = CrearCliente();
+            var negocio = new Venta_Por_Producto_Negocio();
+            var antes = negocio.ObtenerResumenInforme(Inicio, Fin);
+            decimal totalDiaAntes = new VentaNegocio().TotalDia(Inicio);
+
+            Venta(MedioDia, 2400m, _fiado, cliente);
+            CobroDeudor(cliente, 1000m, _efectivo);                 // mismo cliente y misma hora: lo entregó al fiar
+            Venta(MedioDia.AddHours(-2), 500m, _fiado, otro);
+            Ejecutar("INSERT INTO PAGOS_DEUDORES (IdCliente, Fecha, Monto, IdMetodoPago) VALUES (@c, @f, 200, @mp)",
+                     P("@c", otro), P("@f", MedioDia.AddHours(1)), P("@mp", _debito));   // cobro de deuda de otro momento
+
+            var informe = negocio.ObtenerResumenInforme(Inicio, Fin);
+
+            Assert.That(informe.VentasFiadasNuevas - antes.VentasFiadasNuevas, Is.EqualTo(1400m + 500m));
+            Assert.That(informe.EntregadoAlFiar - antes.EntregadoAlFiar, Is.EqualTo(1000m), "el cobro de deuda del otro cliente no cuenta");
+            Assert.That(informe.TotalMediosDigitales - antes.TotalMediosDigitales, Is.EqualTo(200m), "el débito del cobro de deuda");
+            Assert.That(informe.CobroDeudores - antes.CobroDeudores, Is.EqualTo(200m), "solo el cobro de deuda propiamente dicho");
+            Assert.That(informe.EfectivoVentas - antes.EfectivoVentas, Is.EqualTo(1000m), "lo entregado al fiar está en el efectivo");
+            Assert.That(informe.TotalGeneralRecaudado - antes.TotalGeneralRecaudado, Is.EqualTo(1200m));
+            // "Total por día" (F11) usa el mismo criterio: lo entregado al fiar entra una sola vez, el fiado no.
+            Assert.That(new VentaNegocio().TotalDia(Inicio) - totalDiaAntes, Is.EqualTo(1200m));
+            // Fiado nuevo - cobros = lo que realmente subió la deuda: 1.900 - 200 = 1.700
+            Assert.That(informe.SaldoHistorico - antes.SaldoHistorico, Is.EqualTo(1700m));
         }
 
         [Test]
@@ -74,7 +107,7 @@ namespace POS.Pruebas.Integracion
             // Entradas
             Venta(MedioDia, 1000m, _efectivo);
             Venta(MedioDia, 500m, _debito);
-            Venta(MedioDia, 300m, _fiado, cliente);
+            Venta(MedioDia.AddHours(-1), 300m, _fiado, cliente);   // otra hora: los cobros son de deuda, no "PAGA AHORA"
             CobroDeudor(cliente, 100m, _efectivo);
             CobroDeudor(cliente, 50m, _debito);
             // Salidas
@@ -100,6 +133,8 @@ namespace POS.Pruebas.Integracion
             Assert.That(informe.DesgloseMetodos.Any(m => m.Nombre == "FIADO" || m.Nombre == "Efectivo"), Is.False);
             Assert.That(informe.VentasFiadasNuevas, Is.EqualTo(300m));
             Assert.That(informe.CobroDeudores, Is.EqualTo(150m));
+            Assert.That(informe.EntregadoAlFiar, Is.EqualTo(0m), "los cobros son de otra hora: no se entregaron al fiar");
+            Assert.That(informe.TotalMediosDigitales, Is.EqualTo(480m));
             // La deuda del cliente sube 300 - 150 = 150 respecto de antes de sembrar.
             Assert.That(informe.SaldoHistorico - antes.SaldoHistorico, Is.EqualTo(150m));
 

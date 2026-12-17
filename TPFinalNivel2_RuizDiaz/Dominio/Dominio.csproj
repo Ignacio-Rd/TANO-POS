@@ -52,6 +52,8 @@
     <Compile Include="Compras.cs" />
     <Compile Include="DetalleCompra.cs" />
     <Compile Include="DetalleCompraProveedor.cs" />
+    <Compile Include="DetalleCobroDeuda.cs" />
+    <Compile Include="DetalleVentaFiada.cs" />
     <Compile Include="DetalleFiado.cs" />
     <Compile Include="EstadoImpresora.cs" />
     <Compile Include="InformeCaja.cs" />
@@ -60,6 +62,7 @@
     <Compile Include="MovimientoCuenta.cs" />
     <Compile Include="Pago.cs" />
     <Compile Include="PagoAProveedores.cs" />
+    <Compile Include="PagoVenta.cs" />
     <Compile Include="PagosVarios.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Proveedor.cs" />

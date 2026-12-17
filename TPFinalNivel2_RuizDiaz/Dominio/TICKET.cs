@@ -19,5 +19,11 @@ namespace Dominio
         public string impuestos { get; set; }
 
         public decimal TotalFinal { get; set; }
+
+        // Cómo se pagó, parte por parte (una por medio de pago). En un pago con un solo medio el ticket sale como siempre;
+        // con más de uno lista cada parte con su propio recargo.
+        public List<PagoVenta> Pagos { get; set; } = new List<PagoVenta>();
+
+        public bool EsPagoMixto { get { return Pagos != null && Pagos.Count > 1; } }
     }
 }

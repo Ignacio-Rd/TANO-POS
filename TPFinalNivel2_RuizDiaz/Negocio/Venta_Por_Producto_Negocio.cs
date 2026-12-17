@@ -163,15 +163,19 @@ namespace Negocio_
 
             try
             {
-                // 1. QUERY CON JOIN: Traemos el porcentaje del método de pago de esa venta
+                // 1. QUERY CON JOIN: el recargo de las líneas sale del pago de la venta. Con un solo medio es el porcentaje de ese
+                //    medio (el de la venta histórica es el que tiene hoy el método, como siempre); con varios medios el recargo
+                //    no se puede repartir por producto (cada medio recarga solo su parte), así que las líneas se muestran
+                //    sin recargo y los recargos están en los pagos de la venta.
                 datos.SetearConsulta(@"
-    SELECT 
-        VP.Id, VP.Fecha, VP.IdVenta, VP.IdArticulo, VP.Producto, VP.Cantidad, 
+    SELECT
+        VP.Id, VP.Fecha, VP.IdVenta, VP.IdArticulo, VP.Producto, VP.Cantidad,
         VP.PrecioUnitario, VP.ImporteLinea,
-        ISNULL(M.porcentaje, 0) AS PorcentajeRecargo -- <--- ESTE NOMBRE ES CLAVE
+        CASE WHEN PV.Partes > 1 THEN CAST(0 AS decimal(5,2)) ELSE ISNULL(PV.Porcentaje, 0) END AS PorcentajeRecargo -- <--- ESTE NOMBRE ES CLAVE
     FROM Venta_Por_Producto VP
     INNER JOIN Ventas V ON VP.IdVenta = V.Id
-    LEFT JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo
+    LEFT JOIN (SELECT IdVenta, COUNT(*) AS Partes, MAX(Porcentaje) AS Porcentaje
+               FROM vw_PagosVenta WHERE IdVenta = @id GROUP BY IdVenta) PV ON PV.IdVenta = VP.IdVenta
     WHERE VP.IdVenta = @id");
 
                 datos.setearParametro("@id", idVenta);
@@ -218,7 +222,8 @@ namespace Negocio_
             }
         }
 
-        public TICKET FinalizarVentaYPrepararImpresion(int id_venta, DateTime fecha, List<Venta_Por_Producto> productos, decimal total, string impuesto, decimal TotalFinal)
+        public TICKET FinalizarVentaYPrepararImpresion(int id_venta, DateTime fecha, List<Venta_Por_Producto> productos, decimal total, string impuesto, decimal TotalFinal,
+                                                       List<PagoVenta> pagos = null)
         {
             TICKET ticket = new TICKET();
 
@@ -228,8 +233,51 @@ namespace Negocio_
             ticket.total = total;
             ticket.impuestos = impuesto;
             ticket.TotalFinal = TotalFinal;
+            ticket.Pagos = pagos ?? new List<PagoVenta>();
 
             return ticket;
+        }
+
+        // Los pagos de una venta, parte por parte (una por medio). Las ventas anteriores a los pagos mixtos devuelven una sola
+        // parte derivada de la venta (EsHistorica = true).
+        public List<PagoVenta> ObtenerPagosDeVenta(int idVenta)
+        {
+            AccesoDATOS datos = new AccesoDATOS();
+            var pagos = new List<PagoVenta>();
+
+            try
+            {
+                datos.SetearConsulta(@"
+    SELECT P.Orden, P.id_metodo, M.metodo_pago, P.MontoBase, P.Porcentaje, P.Recargo, P.Total, P.EsHistorica
+    FROM vw_PagosVenta P
+    LEFT JOIN metodos_de_pago M ON M.id_metodo = P.id_metodo
+    WHERE P.IdVenta = @id
+    ORDER BY P.Orden");
+                datos.setearParametro("@id", idVenta);
+                datos.EjecutarLectura();
+
+                while (datos.Lector.Read())
+                {
+                    decimal total = Convert.ToDecimal(datos.Lector["Total"]);
+                    pagos.Add(new PagoVenta
+                    {
+                        Orden = Convert.ToInt32(datos.Lector["Orden"]),
+                        IdMetodo = Convert.ToInt32(datos.Lector["id_metodo"]),
+                        Metodo = datos.Lector["metodo_pago"] as string,
+                        MontoBase = datos.Lector["MontoBase"] == DBNull.Value ? total : Convert.ToDecimal(datos.Lector["MontoBase"]),
+                        Porcentaje = datos.Lector["Porcentaje"] == DBNull.Value ? 0m : Convert.ToDecimal(datos.Lector["Porcentaje"]),
+                        Recargo = datos.Lector["Recargo"] == DBNull.Value ? 0m : Convert.ToDecimal(datos.Lector["Recargo"]),
+                        Total = total,
+                        EsHistorica = Convert.ToBoolean(datos.Lector["EsHistorica"])
+                    });
+                }
+
+                return pagos;
+            }
+            finally
+            {
+                datos.CerrarConexion();
+            }
         }
 
         // ... dentro de tu clase o evento (ej: un clic de botón)
@@ -239,20 +287,20 @@ namespace Negocio_
             AccesoDATOS datos = new AccesoDATOS();
             try
             {
+                // Solo cuántas unidades salieron físicamente del negocio, con cualquier medio de pago (las fiadas también).
+                // Cada unidad está en una sola línea de una sola venta, así que no se cuenta dos veces. La plata cobrada
+                // por cada medio está en el historial de ventas y en el cierre de caja.
                 // 1. Unimos Venta_Por_Producto con ARTICULOS para filtrar por Código de Barras
-                // 2. Unimos con Ventas para las fechas y con metodos_de_pago para los recargos
+                // 2. Unimos con Ventas para las fechas
                 datos.SetearConsulta(@"
-            SELECT 
-                ISNULL(SUM(VP.Cantidad), 0) AS UnidadesVendidas, 
-                ISNULL(SUM(VP.ImporteLinea + (VP.ImporteLinea * ISNULL(M.porcentaje, 0) / 100)), 0) AS TotalRecaudado
+            SELECT
+                ISNULL(SUM(VP.Cantidad), 0) AS UnidadesVendidas
             FROM Venta_Por_Producto VP
             INNER JOIN Ventas V ON VP.IdVenta = V.Id
             INNER JOIN ARTICULOS A ON VP.IdArticulo = A.Id
-            LEFT JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo
-            WHERE A.Codigo = @codigoBarra 
-              AND V.Fecha >= @fechainicio 
-              AND V.Fecha <= @fechafinal
-              AND M.metodo_pago <> 'FIADO' ");
+            WHERE A.Codigo = @codigoBarra
+              AND V.Fecha >= @fechainicio
+              AND V.Fecha <= @fechafinal ");
 
                 datos.setearParametro("@codigoBarra", IdArticulo);
                 datos.setearParametro("@fechainicio", FechaInicio);
@@ -282,10 +330,10 @@ namespace Negocio_
                 // =============================================
                 datos.SetearConsulta(@"
 SELECT 
-    -- EFECTIVO ENTRANTE (Ventas en efectivo + Cobros deudores en efectivo)
-    ((SELECT ISNULL(SUM(Total), 0) FROM Ventas V 
-      INNER JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo 
-      WHERE M.metodo_pago = 'Efectivo' AND V.Fecha BETWEEN @inicio AND @fin)
+    -- EFECTIVO ENTRANTE (la parte en efectivo de cada venta, aunque se haya pagado en mixto + Cobros deudores en efectivo)
+    ((SELECT ISNULL(SUM(PV.Total), 0) FROM vw_PagosVenta PV
+      INNER JOIN metodos_de_pago M ON PV.id_metodo = M.id_metodo
+      WHERE M.metodo_pago = 'Efectivo' AND PV.Fecha BETWEEN @inicio AND @fin)
     +
     (SELECT ISNULL(SUM(P.Monto), 0) FROM PAGOS_DEUDORES P
       INNER JOIN metodos_de_pago M ON P.IdMetodoPago = M.id_metodo
@@ -303,14 +351,31 @@ SELECT
      INNER JOIN metodos_de_pago M ON PV.IdMetodoPago = M.id_metodo
      WHERE M.metodo_pago = 'Efectivo' AND PV.Fecha BETWEEN @inicio AND @fin) as GastosVariosEfectivo,
 
-    -- COBROS TOTALES (todos los métodos)
-    (SELECT ISNULL(SUM(Monto), 0) FROM PAGOS_DEUDORES 
-     WHERE Fecha BETWEEN @inicio AND @fin) as CobrosTotales,
+    -- COBROS DE DEUDAS (todos los métodos). No incluye lo entregado al fiar (""PAGA AHORA""): eso no es deuda vieja,
+    -- se descuenta del fiado nuevo. La plata igual está en el efectivo y en cada medio (consultas de arriba y de abajo).
+    (SELECT ISNULL(SUM(P.Monto), 0) FROM PAGOS_DEUDORES P
+     WHERE P.Fecha BETWEEN @inicio AND @fin
+       AND NOT EXISTS (SELECT 1 FROM Ventas VF
+                       WHERE VF.IdCliente = P.IdCliente AND VF.Fecha = P.Fecha
+                         AND VF.id_metodo IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO'))) as CobrosTotales,
 
-    -- FIADO NUEVO
-    (SELECT ISNULL(SUM(Total), 0) FROM Ventas V 
-     INNER JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo 
-     WHERE M.metodo_pago = 'FIADO' AND V.Fecha BETWEEN @inicio AND @fin) as FiadoNuevo,
+    -- VENTAS FIADAS (total de las compras fiadas, con lo que se entregó al fiarlas)
+    (SELECT ISNULL(SUM(V.Total), 0) FROM Ventas V
+     INNER JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo
+     WHERE M.metodo_pago = 'FIADO' AND V.Fecha BETWEEN @inicio AND @fin) as FiadoBruto,
+
+    -- ENTREGADO AL FIAR (""PAGA AHORA""): el cobro con el mismo cliente y la misma hora que su venta fiada
+    -- (si la venta está en el período, el cobro también). Ya está sumado al efectivo y a cada medio.
+    (SELECT ISNULL(SUM(P.Monto), 0) FROM PAGOS_DEUDORES P
+     WHERE P.Fecha BETWEEN @inicio AND @fin
+       AND EXISTS (SELECT 1 FROM Ventas VF
+                   WHERE VF.IdCliente = P.IdCliente AND VF.Fecha = P.Fecha
+                     AND VF.id_metodo IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO'))) as EntregadoAlFiar,
+
+    -- VENTAS PAGADAS CON MAS DE UN MEDIO (sus partes ya están sumadas a cada medio)
+    (SELECT COUNT(*) FROM (SELECT PV.IdVenta FROM vw_PagosVenta PV
+                           WHERE PV.Fecha BETWEEN @inicio AND @fin
+                           GROUP BY PV.IdVenta HAVING COUNT(*) > 1) X) as VentasMixtas,
 
     -- SALDO HISTÓRICO REAL
     (SELECT ISNULL(SUM(SubSaldos.SaldoIndividual), 0)
@@ -335,7 +400,10 @@ SELECT
                     // Neto efectivo = Entradas - Proveedores - Gastos Varios
                     informe.EfectivoVentas = ConciliacionCaja.EfectivoNeto(entradasEfectivo, informe.PagosAProveedores, informe.GastosVariosEfectivo);
                     informe.CobroDeudores = (decimal)datos.Lector["CobrosTotales"];
-                    informe.VentasFiadasNuevas = (decimal)datos.Lector["FiadoNuevo"];
+                    // Lo que quedó fiado = las compras fiadas - lo que entregaron al fiarlas.
+                    informe.EntregadoAlFiar = (decimal)datos.Lector["EntregadoAlFiar"];
+                    informe.VentasFiadasNuevas = (decimal)datos.Lector["FiadoBruto"] - informe.EntregadoAlFiar;
+                    informe.VentasConPagoMixto = Convert.ToInt32(datos.Lector["VentasMixtas"]);
                     informe.SaldoHistorico = (decimal)datos.Lector["SaldoTotalReal"];
                 }
                 datos.Lector.Close();
@@ -351,10 +419,10 @@ SELECT
     M.metodo_pago,
     M.fondo_inicial,
 
-    -- Entradas: Ventas digitales
-    ISNULL((SELECT SUM(V.Total) FROM Ventas V 
-            WHERE V.id_metodo = M.id_metodo 
-            AND V.Fecha BETWEEN @inicio AND @fin), 0) as TotalVentas,
+    -- Entradas: la parte de cada venta que se pagó con este medio (sola o junto a otros medios)
+    ISNULL((SELECT SUM(PV.Total) FROM vw_PagosVenta PV
+            WHERE PV.id_metodo = M.id_metodo
+            AND PV.Fecha BETWEEN @inicio AND @fin), 0) as TotalVentas,
 
     -- Entradas: Cobros deudores digitales
     ISNULL((SELECT SUM(P.Monto) FROM PAGOS_DEUDORES P 
@@ -374,7 +442,7 @@ SELECT
 FROM metodos_de_pago M
 WHERE M.metodo_pago NOT IN ('Efectivo', 'FIADO')
 AND (
-    EXISTS(SELECT 1 FROM Ventas V WHERE V.id_metodo = M.id_metodo AND V.Fecha BETWEEN @inicio AND @fin)
+    EXISTS(SELECT 1 FROM vw_PagosVenta PV WHERE PV.id_metodo = M.id_metodo AND PV.Fecha BETWEEN @inicio AND @fin)
     OR EXISTS(SELECT 1 FROM PAGOS_DEUDORES P WHERE P.IdMetodoPago = M.id_metodo AND P.Fecha BETWEEN @inicio AND @fin)
     OR EXISTS(SELECT 1 FROM PAGOS_PROVEEDORES PAG WHERE PAG.IdMetodoPago = M.id_metodo AND PAG.Fecha BETWEEN @inicio AND @fin)
     OR EXISTS(SELECT 1 FROM PAGOS_VARIOS PV WHERE PV.IdMetodoPago = M.id_metodo AND PV.Fecha BETWEEN @inicio AND @fin)

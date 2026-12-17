@@ -25,7 +25,8 @@ namespace TPFinalNivel2_RuizDiaz.Auditoria
             get { return _motivo.Text.Trim(); }
         }
 
-        public PedirMotivoEliminacion(string resumenDeLaVenta)
+        // avisoExtra: un segundo cartel opcional, por ejemplo lo que el cliente entregó al fiar y también se anula.
+        public PedirMotivoEliminacion(string resumenDeLaVenta, string avisoExtra = null)
         {
             Text = "Eliminar venta";
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -125,6 +126,44 @@ namespace TPFinalNivel2_RuizDiaz.Auditoria
 
             Controls.AddRange(new Control[] { titulo, resumen, aviso, etiquetaNombre, _nombre, etiqueta, _motivo, _error, eliminar, cancelar });
             CancelButton = cancelar;
+
+            // El aviso puede ocupar más renglones que los previstos (la app no se escala con los DPI): toma el alto de su texto
+            // y lo de abajo baja lo que haga falta.
+            int altoAviso = TextRenderer.MeasureText(aviso.Text, Font, new Size(472 - 16, int.MaxValue), TextFormatFlags.WordBreak).Height + 14;
+            if (altoAviso > aviso.Height)
+            {
+                int extraAviso = altoAviso - aviso.Height;
+                foreach (Control c in Controls)
+                    if (c.Top > aviso.Top)
+                        c.Top += extraAviso;
+                aviso.Height = altoAviso;
+                ClientSize = new Size(ClientSize.Width, ClientSize.Height + extraAviso);
+            }
+
+            if (!string.IsNullOrWhiteSpace(avisoExtra))
+            {
+                var extra = new Label
+                {
+                    Text = avisoExtra,
+                    Font = Tema.Fuente(10f, true),
+                    ForeColor = Tema.Peligro,
+                    BackColor = Tema.AvisoFondo,
+                    AutoSize = false,
+                    Location = new Point(24, aviso.Bottom + 8),
+                    Padding = new Padding(8, 6, 8, 6)
+                };
+                // Alto según el texto (la app no se escala con los DPI: se mide con la misma fuente que se dibuja).
+                Size medido = TextRenderer.MeasureText(avisoExtra, extra.Font, new Size(472 - 16, int.MaxValue), TextFormatFlags.WordBreak);
+                extra.Size = new Size(472, medido.Height + 14);
+
+                // Todo lo que está debajo del primer aviso baja para dejarle lugar.
+                int corrimiento = extra.Height + 8;
+                foreach (Control c in Controls)
+                    if (c.Top > aviso.Top)
+                        c.Top += corrimiento;
+                ClientSize = new Size(ClientSize.Width, ClientSize.Height + corrimiento);
+                Controls.Add(extra);
+            }
 
             _motivo.KeyDown += (s, e) =>
             {

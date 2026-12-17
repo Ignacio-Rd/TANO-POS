@@ -121,6 +121,8 @@ namespace TPFinalNivel2_RuizDiaz
             float y = 50;
 
             StringFormat centro = new StringFormat { Alignment = StringAlignment.Center };
+            // Montos de las barras pegados al borde derecho de la barra (con montos grandes no se salen de la hoja).
+            StringFormat derecha = new StringFormat { Alignment = StringAlignment.Far };
 
             // ── Corta la página si no hay espacio ──────────────────────────────────
             // Solo devuelve true/false. El pie y HasMorePages se manejan AFUERA.
@@ -155,7 +157,7 @@ namespace TPFinalNivel2_RuizDiaz
             // ══════════════════════════════════════════════
             if (_seccionActual == 0)
             {
-                if (Cortar(185)) return;
+                if (Cortar(215)) return;
 
                 g.DrawString("I. DISPONIBILIDAD EN EFECTIVO", fSub, Brushes.DodgerBlue, x, y); y += 30;
                 g.DrawLine(Pens.Gray, x, (int)y, x + anchoUtil, (int)y); y += 10;
@@ -175,8 +177,15 @@ namespace TPFinalNivel2_RuizDiaz
 
                 g.FillRectangle(Brushes.LightGray, x, (int)y, anchoUtil, 30);
                 g.DrawString("TOTAL EFECTIVO NETO EN CAJA:", fSub, Brushes.Black, x + 5, y + 5);
-                g.DrawString($"{info.EfectivoNetoConFondo:C2}", fSub, Brushes.Black, x + anchoUtil - 110, y + 5);
+                g.DrawString($"{info.EfectivoNetoConFondo:C2}", fSub, Brushes.Black, new RectangleF(x, y + 5, anchoUtil - 5, 25), derecha);
                 y += 55;
+
+                // Las ventas pagadas con varios medios ya están sumadas a cada medio (la parte en efectivo está arriba).
+                if (info.VentasConPagoMixto > 0)
+                {
+                    g.DrawString($"Incluye la parte en efectivo de {info.VentasConPagoMixto} venta(s) con pago mixto.", fSmall, Brushes.DimGray, x + 20, y - 20);
+                    y += 15;
+                }
 
                 _seccionActual = 1;
             }
@@ -229,7 +238,13 @@ namespace TPFinalNivel2_RuizDiaz
                     _metodoActual++;
                 }
 
-                y += 10;
+                // Total de todos los medios que no son efectivo (como el total de efectivo de la sección I).
+                if (Cortar(55)) return;
+                g.FillRectangle(Brushes.LightGray, x, (int)y, anchoUtil, 30);
+                g.DrawString("TOTAL MEDIOS DIGITALES (NETO):", fSub, Brushes.Black, x + 5, y + 5);
+                g.DrawString($"{info.TotalMediosDigitales:C2}", fSub, Brushes.Black, new RectangleF(x, y + 5, anchoUtil - 5, 25), derecha);
+                y += 45;
+
                 _seccionActual = 2;
             }
 
@@ -238,7 +253,7 @@ namespace TPFinalNivel2_RuizDiaz
             // ══════════════════════════════════════════════
             if (_seccionActual == 2)
             {
-                if (Cortar(150)) return;
+                if (Cortar(175)) return;
 
                 g.DrawString("III. RESUMEN DE FIADOS", fSub, Brushes.DarkRed, x, y); y += 30;
                 g.DrawLine(Pens.Gray, x, (int)y, x + anchoUtil, (int)y); y += 10;
@@ -246,12 +261,16 @@ namespace TPFinalNivel2_RuizDiaz
                 g.DrawString("Cobranza a Deudores (Entradas):", fReg, Brushes.Black, x + 20, y);
                 g.DrawString($"{info.CobroDeudores:C2}", fReg, Brushes.Black, x + anchoUtil - 100, y); y += 25;
 
-                g.DrawString("Ventas Fiadas:", fReg, Brushes.Black, x + 20, y);
+                // Lo que entregaron al fiar ("PAGA AHORA"): ya está sumado en el efectivo y en cada medio de arriba.
+                g.DrawString("Entregado al fiar (ya sumado en su medio):", fReg, Brushes.Black, x + 20, y);
+                g.DrawString($"{info.EntregadoAlFiar:C2}", fReg, Brushes.Black, x + anchoUtil - 100, y); y += 25;
+
+                g.DrawString("Ventas Fiadas (lo que quedó fiado):", fReg, Brushes.Black, x + 20, y);
                 g.DrawString($"{info.VentasFiadasNuevas:C2}", fReg, Brushes.Black, x + anchoUtil - 100, y); y += 30;
 
                 g.DrawRectangle(Pens.Red, x, (int)y, anchoUtil, 40);
                 g.DrawString("DEUDA TOTAL PENDIENTE DE CLIENTES:", fSub, Brushes.Red, x + 5, y + 10);
-                g.DrawString($"{info.SaldoHistorico:C2}", fSub, Brushes.Red, x + anchoUtil - 110, y + 10);
+                g.DrawString($"{info.SaldoHistorico:C2}", fSub, Brushes.Red, new RectangleF(x, y + 10, anchoUtil - 5, 25), derecha);
                 y += 70;
 
                 _seccionActual = 3;

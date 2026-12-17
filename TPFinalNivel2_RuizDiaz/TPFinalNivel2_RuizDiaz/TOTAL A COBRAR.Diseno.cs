@@ -84,6 +84,19 @@ namespace TPFinalNivel2_RuizDiaz
             lblMetodo.TextAlign = ContentAlignment.MiddleLeft;
             tarjetaMetodo.Controls.Add(lblMetodo);
 
+            // Aviso de la tecla del pago mixto (varios medios de pago en una misma venta).
+            tarjetaMetodo.Controls.Add(new Label
+            {
+                Text = "F2  pagar con varios medios",
+                Font = Tema.Fuente(10f, true),
+                ForeColor = Tema.Primario,
+                BackColor = Color.Transparent,
+                AutoSize = false,
+                Dock = DockStyle.Right,
+                Width = 230,
+                TextAlign = ContentAlignment.MiddleRight
+            });
+
             // Botones
             var botones = new TableLayoutPanel
             {
@@ -115,7 +128,7 @@ namespace TPFinalNivel2_RuizDiaz
             // Ayuda de teclado
             var ayuda = new Label
             {
-                Text = "Enter  finalizar la venta        Esc  volver y corregir",
+                Text = AyudaCobroNormal,
                 Font = Tema.Fuente(9.5f),
                 ForeColor = Tema.TextoSuave,
                 BackColor = Tema.Fondo,
@@ -131,11 +144,22 @@ namespace TPFinalNivel2_RuizDiaz
             cuerpo.Controls.Add(botones);
             cuerpo.Controls.Add(Separador(16));
             cuerpo.Controls.Add(tarjetaMetodo);
+            _tarjetaPagos = CrearTarjetaPagos();    // oculta hasta que se aprieta F2 (queda en el mismo lugar que la forma de pago)
+            cuerpo.Controls.Add(_tarjetaPagos);
             cuerpo.Controls.Add(Separador(16));
             cuerpo.Controls.Add(tarjetaTotal);
             cuerpo.Controls.Add(Separador(14));
             cuerpo.Controls.Add(subtitulo);
             cuerpo.Controls.Add(titulo);
+
+            // Lo que cambia cuando se pasa a pago mixto (ver TOTAL A COBRAR.PagoMixto.cs).
+            _cuerpo = cuerpo;
+            _tituloCobro = titulo;
+            _subtituloCobro = subtitulo;
+            _tarjetaTotal = tarjetaTotal;
+            _tarjetaMetodo = tarjetaMetodo;
+            _barraBotones = botones;
+            _ayudaCobro = ayuda;
 
             Controls.Add(cuerpo);
             ResumeLayout(true);

@@ -284,6 +284,16 @@ namespace POS.Pruebas.Integracion
 
             Assert.That(StockDe(cGaseosa), Is.EqualTo(9), "se lleva la gaseosa: baja el stock aunque la pague");
             Assert.That(StockDe(cPapas), Is.EqualTo(7));
+
+            // En el historial, el detalle de la venta fiada muestra lo que pagó aparte.
+            DetalleVentaFiada fiado = new VentaNegocio().ObtenerDetalleVentaFiada(r.IdVenta);
+            Assert.That(fiado.EsPagoParcial, Is.True);
+            Assert.That(fiado.IdVentaPagadaAparte, Is.EqualTo(pagada));
+            Assert.That(fiado.TotalPagadoAparte, Is.EqualTo(100m));
+            Assert.That(fiado.MetodoPagadoAparte, Is.EqualTo("Efectivo"));
+            Assert.That(fiado.TotalDeLaCompra, Is.EqualTo(250m));
+            Assert.That(fiado.SeSumoALaDeuda, Is.EqualTo(150m));
+            Assert.That(fiado.IdCobro, Is.Null);
         }
 
         [Test]
@@ -384,6 +394,149 @@ namespace POS.Pruebas.Integracion
             Assert.That(StockDe(c2), Is.EqualTo(10));
         }
 
+        // ---------- Fiado con pago a cuenta ("PAGA AHORA") ----------
+
+        // Se lleva 3 x $ 800 = $ 2.400 y entrega $ 1.000 en efectivo: toda la compra queda fiada, el pago entra como cobro
+        // de su deuda (misma fecha que la venta) y la deuda sube solo $ 1.400.
+        [Test]
+        public void RegistrarVentaCompleta_FiadoConPagoACuenta_FiaTodaLaCompraYRegistraElPago()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 800m, 500m, stock: 10);
+            int cliente = NuevoCliente();
+            int efectivo = IdMetodo("Efectivo");
+
+            ResultadoVenta r = new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 3), IdsMetodoPago.Fiado, "FIADO", 2400m, 2400m, cliente,
+                pagoACuenta: new PagoACuenta { IdMetodo = efectivo, NombreMetodo = "Efectivo", Monto = 1000m });
+
+            Assert.That(Escalar<decimal>("SELECT Total FROM Ventas WHERE Id = @v", P("@v", r.IdVenta)), Is.EqualTo(2400m), "se fía toda la compra");
+            Assert.That(Escalar<int>("SELECT id_metodo FROM Ventas WHERE Id = @v", P("@v", r.IdVenta)), Is.EqualTo(IdsMetodoPago.Fiado));
+            Assert.That(Escalar<int>("SELECT Cantidad FROM DETALLE_COMPRAS_FIADO WHERE IdVenta = @v", P("@v", r.IdVenta)), Is.EqualTo(3));
+            Assert.That(r.IdVentaPagoInmediato, Is.Null, "no se arma una venta aparte");
+
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM PAGOS_DEUDORES WHERE IdCliente = @c", P("@c", cliente)), Is.EqualTo(1));
+            Assert.That(Escalar<decimal>("SELECT Monto FROM PAGOS_DEUDORES WHERE IdCliente = @c", P("@c", cliente)), Is.EqualTo(1000m));
+            Assert.That(Escalar<int>("SELECT IdMetodoPago FROM PAGOS_DEUDORES WHERE IdCliente = @c", P("@c", cliente)), Is.EqualTo(efectivo));
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM PAGOS_DEUDORES P JOIN Ventas V ON V.IdCliente = P.IdCliente AND V.Fecha = P.Fecha WHERE V.Id = @v",
+                P("@v", r.IdVenta)), Is.EqualTo(1), "el pago queda con la misma fecha que la venta");
+
+            Assert.That(new ClienteNegocio().ObtenerDeudaActual(cliente), Is.EqualTo(1400m), "a la deuda se le suma solo lo que falta pagar");
+            Assert.That(StockDe(c1), Is.EqualTo(7));
+
+            // En el historial, el detalle de ese cobro dice que se entregó al fiar esta venta.
+            int idCobro = Escalar<int>("SELECT Id FROM PAGOS_DEUDORES WHERE IdCliente = @c", P("@c", cliente));
+            DetalleCobroDeuda detalle = new VentaNegocio().ObtenerDetalleCobro(idCobro);
+            Assert.That(detalle.IdVentaFiada, Is.EqualTo(r.IdVenta));
+            Assert.That(detalle.DeudaAntes, Is.EqualTo(2400m));
+            Assert.That(detalle.DeudaDespues, Is.EqualTo(1400m));
+
+            // Y el de la venta fiada dice que fue un pago parcial: entregó 1.000 y se fiaron 1.400.
+            DetalleVentaFiada fiado = new VentaNegocio().ObtenerDetalleVentaFiada(r.IdVenta);
+            Assert.That(fiado.EsPagoParcial, Is.True);
+            Assert.That(fiado.IdCobro, Is.EqualTo(idCobro));
+            Assert.That(fiado.PagoEnElMomento, Is.EqualTo(1000m));
+            Assert.That(fiado.MetodoPagoEnElMomento, Is.EqualTo("Efectivo"));
+            Assert.That(fiado.SeSumoALaDeuda, Is.EqualTo(1400m));
+            Assert.That(fiado.DeudaAntes, Is.EqualTo(0m));
+            Assert.That(fiado.DeudaDespues, Is.EqualTo(1400m));
+            Assert.That(fiado.IdVentaPagadaAparte, Is.Null);
+
+            // En la lista del historial, ese cobro figura como "Entregado al fiar" (no como un cobro de deuda vieja).
+            DateTime dia = Escalar<DateTime>("SELECT Fecha FROM Ventas WHERE Id = @v", P("@v", r.IdVenta)).Date;
+            Ventas fila = new VentaNegocio().FiltrarFecha(dia).Single(v => v.EsCobroDeuda && v.Id == idCobro);
+            Assert.That(fila.Tipo, Is.EqualTo(Ventas.TipoEntregadoAlFiar));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_FiadoConPagoACuentaConTarjeta_ElCobroQuedaEnEseMetodo()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int cliente = NuevoCliente();
+            int debito = IdMetodo("Débito");
+
+            new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 2), IdsMetodoPago.Fiado, "FIADO", 200m, 200m, cliente,
+                pagoACuenta: new PagoACuenta { IdMetodo = debito, NombreMetodo = "Débito", Monto = 50.5m });
+
+            Assert.That(Escalar<int>("SELECT IdMetodoPago FROM PAGOS_DEUDORES WHERE IdCliente = @c", P("@c", cliente)), Is.EqualTo(debito));
+            Assert.That(new ClienteNegocio().ObtenerDeudaActual(cliente), Is.EqualTo(149.5m));
+        }
+
+        private static IEnumerable<TestCaseData> PagosACuentaInvalidos()
+        {
+            yield return new TestCaseData(200m, false).SetName("PagoACuenta_IgualAlTotal_NoGuardaNada");
+            yield return new TestCaseData(250m, false).SetName("PagoACuenta_MayorAlTotal_NoGuardaNada");
+            yield return new TestCaseData(0m, false).SetName("PagoACuenta_Cero_NoGuardaNada");
+            yield return new TestCaseData(-10m, false).SetName("PagoACuenta_Negativo_NoGuardaNada");
+            yield return new TestCaseData(10.005m, false).SetName("PagoACuenta_ConTresDecimales_NoGuardaNada");
+            yield return new TestCaseData(50m, true).SetName("PagoACuenta_ConMetodoFiado_NoGuardaNada");
+        }
+
+        [TestCaseSource(nameof(PagosACuentaInvalidos))]
+        public void RegistrarVentaCompleta_PagoACuentaInvalido_NoGuardaNada(decimal monto, bool conFiado)
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int cliente = NuevoCliente();
+            int ventasAntes = CantidadDeVentas();
+            int metodo = conFiado ? IdsMetodoPago.Fiado : IdMetodo("Efectivo");
+
+            Assert.Throws<ArgumentException>(() => new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 2), IdsMetodoPago.Fiado, "FIADO", 200m, 200m, cliente,
+                pagoACuenta: new PagoACuenta { IdMetodo = metodo, NombreMetodo = "x", Monto = monto }));
+
+            Assert.That(CantidadDeVentas(), Is.EqualTo(ventasAntes));
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM PAGOS_DEUDORES WHERE IdCliente = @c", P("@c", cliente)), Is.EqualTo(0));
+            Assert.That(StockDe(c1), Is.EqualTo(10));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_PagoACuentaEnUnaVentaQueNoEsFiado_Falla()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int efectivo = IdMetodo("Efectivo");
+
+            Assert.Throws<ArgumentException>(() => new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 1), efectivo, "Efectivo", 100m, 100m,
+                pagoACuenta: new PagoACuenta { IdMetodo = efectivo, NombreMetodo = "Efectivo", Monto = 50m }));
+            Assert.That(StockDe(c1), Is.EqualTo(10));
+        }
+
+        [Test]
+        public void RegistrarVentaCompleta_PagoACuentaJuntoConFiadoParcial_Falla()
+        {
+            string c1 = CodigoUnico(), c2 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int a2 = NuevoArticulo(c2, 50m, 20m, stock: 10);
+            int cliente = NuevoCliente();
+            int efectivo = IdMetodo("Efectivo");
+
+            Assert.Throws<ArgumentException>(() => new VentaNegocio().RegistrarVentaCompleta(
+                Unidades(a1, c1, 1).Concat(Unidades(a2, c2, 1)).ToList(), IdsMetodoPago.Fiado, "FIADO", 50m, 50m, cliente,
+                new Dictionary<int, int> { { a1, 0 }, { a2, 1 } },
+                new PagoInmediato { IdMetodo = efectivo, NombreMetodo = "Efectivo", SubtotalSinRecargo = 100m, Total = 100m },
+                new PagoACuenta { IdMetodo = efectivo, NombreMetodo = "Efectivo", Monto = 10m }));
+
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM PAGOS_DEUDORES WHERE IdCliente = @c", P("@c", cliente)), Is.EqualTo(0));
+        }
+
+        // El pago a cuenta va en la misma transacción que la venta fiada: si el método no existe, no queda ni la deuda.
+        [Test]
+        public void RegistrarVentaCompleta_PagoACuentaConMetodoInexistente_NoQuedaNiLaDeudaNiElStock()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 100m, 60m, stock: 10);
+            int cliente = NuevoCliente();
+            int ventasAntes = CantidadDeVentas();
+
+            Assert.Throws<InvalidOperationException>(() => new VentaNegocio().RegistrarVentaCompleta(Unidades(a1, c1, 2), IdsMetodoPago.Fiado, "FIADO", 200m, 200m, cliente,
+                pagoACuenta: new PagoACuenta { IdMetodo = 987654, NombreMetodo = "Inexistente", Monto = 50m }));
+
+            Assert.That(CantidadDeVentas(), Is.EqualTo(ventasAntes));
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM PAGOS_DEUDORES WHERE IdCliente = @c", P("@c", cliente)), Is.EqualTo(0));
+            Assert.That(new ClienteNegocio().ObtenerDeudaActual(cliente), Is.EqualTo(0m));
+            Assert.That(StockDe(c1), Is.EqualTo(10));
+        }
+
         [Test]
         public void RegistrarVentaCompleta_FiadoIndicandoTodasLasUnidades_EsIgualAFiarTodo()
         {
@@ -447,6 +600,69 @@ namespace POS.Pruebas.Integracion
         }
 
         // ---------- Eliminación con auditoría ----------
+
+        // Borrar una venta fiada con "PAGA AHORA" anula también lo que el cliente entregó al fiarla (era parte de esa compra):
+        // si quedara, figuraría como un pago de deuda y le bajaría la deuda por una compra que ya no existe. Queda en la
+        // constancia y en "Ver eliminadas". Un pago de deuda del mismo cliente hecho en otro momento no se toca.
+        [Test]
+        public void EliminarVentaFiadaConPagoAlFiar_AnulaTambienLoEntregado()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 800m, 500m, stock: 10);
+            int cliente = NuevoCliente();
+            int mercadoPago = IdMetodo("Mercado Pago");
+            var negocio = new VentaNegocio();
+
+            ResultadoVenta venta = negocio.RegistrarVentaCompleta(Unidades(a1, c1, 3), IdsMetodoPago.Fiado, "FIADO", 2400m, 2400m, cliente,
+                pagoACuenta: new PagoACuenta { IdMetodo = mercadoPago, NombreMetodo = "Mercado Pago", Monto = 1000m });
+            DateTime fecha = Escalar<DateTime>("SELECT Fecha FROM Ventas WHERE Id = @v", P("@v", venta.IdVenta));
+            int otroPago = Insertar("INSERT INTO PAGOS_DEUDORES (IdCliente, Fecha, Monto, IdMetodoPago) VALUES (@c, @f, 300, @m)",
+                                    P("@c", cliente), P("@f", fecha.AddMinutes(30)), P("@m", IdMetodo("Efectivo")));
+
+            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "cargada al cliente equivocado", "Marta Gómez");
+
+            Assert.That(r.EntregadoAlFiarAnulado, Is.EqualTo(1000m));
+            Assert.That(r.MediosEntregadoAlFiar, Is.EqualTo("Mercado Pago"));
+            Assert.That(r.UnidadesRepuestas, Is.EqualTo(3));
+            Assert.That(StockDe(c1), Is.EqualTo(10));
+
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM PAGOS_DEUDORES WHERE IdCliente = @c AND Fecha = @f", P("@c", cliente), P("@f", fecha)), Is.EqualTo(0),
+                        "lo entregado al fiar se anuló");
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM PAGOS_DEUDORES WHERE Id = @p", P("@p", otroPago)), Is.EqualTo(1), "el pago de otro momento queda");
+            Assert.That(new ClienteNegocio().ObtenerDeudaActual(cliente), Is.EqualTo(-300m), "solo cuenta el pago de otro momento (queda a favor)");
+
+            // Constancia: la parte de la venta (FIADO 2.400) y, aparte, lo entregado al fiar.
+            Assert.That(Escalar<decimal>("SELECT Total FROM VENTAS_ELIMINADAS_PAGOS WHERE IdAuditoria = @a AND Orden = 1", P("@a", r.IdAuditoria)), Is.EqualTo(2400m));
+            Assert.That(Escalar<string>("SELECT MetodoPago FROM VENTAS_ELIMINADAS_PAGOS WHERE IdAuditoria = @a AND Orden = @o",
+                        P("@a", r.IdAuditoria), P("@o", VentaNegocio.OrdenEntregadoAlFiar)), Is.EqualTo("Entregado al fiar: Mercado Pago"));
+            Assert.That(Escalar<decimal>("SELECT Total FROM VENTAS_ELIMINADAS_PAGOS WHERE IdAuditoria = @a AND Orden = @o",
+                        P("@a", r.IdAuditoria), P("@o", VentaNegocio.OrdenEntregadoAlFiar)), Is.EqualTo(1000m));
+
+            System.Data.DataRow fila = negocio.ListarVentasEliminadas().Select("IdVenta = " + venta.IdVenta).Single();
+            Assert.That(Convert.ToDecimal(fila["EntregadoAlFiar"]), Is.EqualTo(1000m), "\"Ver eliminadas\" muestra lo devuelto");
+        }
+
+        [Test]
+        public void EliminarVentaFiadaSinPagoAlFiar_NoAnulaNingunPago()
+        {
+            string c1 = CodigoUnico();
+            int a1 = NuevoArticulo(c1, 800m, 500m, stock: 10);
+            int cliente = NuevoCliente();
+            var negocio = new VentaNegocio();
+
+            ResultadoVenta venta = negocio.RegistrarVentaCompleta(Unidades(a1, c1, 1), IdsMetodoPago.Fiado, "FIADO", 800m, 800m, cliente);
+            DateTime fecha = Escalar<DateTime>("SELECT Fecha FROM Ventas WHERE Id = @v", P("@v", venta.IdVenta));
+            Insertar("INSERT INTO PAGOS_DEUDORES (IdCliente, Fecha, Monto, IdMetodoPago) VALUES (@c, @f, 200, @m)",
+                     P("@c", cliente), P("@f", fecha.AddSeconds(-5)), P("@m", IdMetodo("Efectivo")));
+
+            ResultadoEliminacion r = negocio.EliminarVentaConAuditoria(venta.IdVenta, "error de carga", "Marta Gómez");
+
+            Assert.That(r.EntregadoAlFiarAnulado, Is.EqualTo(0m));
+            Assert.That(r.MediosEntregadoAlFiar, Is.Null);
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM PAGOS_DEUDORES WHERE IdCliente = @c", P("@c", cliente)), Is.EqualTo(1));
+            Assert.That(Escalar<int>("SELECT COUNT(*) FROM VENTAS_ELIMINADAS_PAGOS WHERE IdAuditoria = @a AND Orden >= @o",
+                        P("@a", r.IdAuditoria), P("@o", VentaNegocio.OrdenEntregadoAlFiar)), Is.EqualTo(0));
+        }
 
         [Test]
         public void EliminarVentaConAuditoria_BorraDevuelveElStockYDejaConstancia()

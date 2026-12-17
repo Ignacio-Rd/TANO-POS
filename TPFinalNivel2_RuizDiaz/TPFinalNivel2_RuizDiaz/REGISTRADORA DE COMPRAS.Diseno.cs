@@ -139,9 +139,10 @@ namespace TPFinalNivel2_RuizDiaz
             AgregarAtajoABarra(flujo, "↑ ↓", "elegir");
             AgregarAtajoABarra(flujo, "Supr", "quitar");
             AgregarAtajoABarra(flujo, "← →", "forma de pago");
+            AgregarAtajoABarra(flujo, "F2", "pago mixto");   // se usa en "Cobrar venta"; texto corto para que "Esc salir" entre en 1366
             AgregarAtajoABarra(flujo, "5 *", "cantidad");
             AgregarAtajoABarra(flujo, "Ctrl+F", "fiados");
-            AgregarAtajoABarra(flujo, "Ctrl+M", "modificar artículo");
+            AgregarAtajoABarra(flujo, "Ctrl+M", "modificar");
             AgregarAtajoABarra(flujo, "Esc", "salir");
 
             barra.Controls.Add(flujo);

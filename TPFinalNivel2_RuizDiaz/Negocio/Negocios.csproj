@@ -57,10 +57,12 @@
     <Compile Include="AccesoDATOS.cs" />
     <Compile Include="ArticuloNegocio.cs" />
     <Compile Include="Calculos\AjusteDePrecios.cs" />
+    <Compile Include="Calculos\CalculadoraPagos.cs" />
     <Compile Include="Calculos\CalculadoraVenta.cs" />
     <Compile Include="Calculos\ConciliacionCaja.cs" />
     <Compile Include="Calculos\IPorcentajeMetodoPago.cs" />
     <Compile Include="Calculos\ServicioCobro.cs" />
+    <Compile Include="Calculos\SesionPagoMixto.cs" />
     <Compile Include="CategoriaNegocio.cs" />
     <Compile Include="ClienteNegocio.cs" />
     <Compile Include="ConexionConfig.cs" />
