@@ -1,98 +1,182 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
-using Negocios;
 using Negocio_;
 using Dominio;
+using TPFinalNivel2_RuizDiaz.Diseno;
 
 namespace TPFinalNivel2_RuizDiaz
 {
+    // Historial de un deudor: sus compras fiadas (con el pago parcial y lo que realmente quedó fiado) y sus pagos,
+    // con el saldo después de cada movimiento. Al elegir una compra se ven sus productos a la derecha.
     public partial class DetalleDeCompra : Form
     {
-        private Cliente cliente;
+        private readonly Cliente cliente;
+        private readonly Label _lblSaldo = new Label();
 
         public DetalleDeCompra(Cliente clienteRecibido)
         {
             InitializeComponent();
-            Diseno.Estilizador.Aplicar(this);
             this.cliente = clienteRecibido;
             this.Text = "Historial de " + cliente.Nombre;
+            ArmarPantalla();
+            Diseno.Estilizador.Aplicar(this);
+            _lblSaldo.Font = Tema.Fuente(13f, true);
         }
 
-      
+        private void ArmarPantalla()
+        {
+            ClientSize = new Size(1060, 470);
 
-       
+            _lblSaldo.AutoSize = false;
+            _lblSaldo.Location = new Point(24, 12);
+            _lblSaldo.Size = new Size(1012, 30);
+            _lblSaldo.TextAlign = ContentAlignment.MiddleLeft;
+
+            var ayuda = new Label
+            {
+                Text = "Pagó = lo que entregó.   " +
+                       "Fió = lo que realmente quedó debiendo de esa compra.   Saldo pendiente = lo que debía después de cada movimiento.",
+                AutoSize = false,
+                Location = new Point(24, 42),
+                Size = new Size(1012, 22),
+                ForeColor = Tema.TextoSuave
+            };
+
+            var tituloMovimientos = new Label { Text = "MOVIMIENTOS", AutoSize = false, Location = new Point(24, 70), Size = new Size(300, 20), ForeColor = Tema.TextoSuave };
+            var tituloProductos = new Label { Text = "PRODUCTOS DE LA COMPRA ELEGIDA", AutoSize = false, Location = new Point(724, 70), Size = new Size(312, 20), ForeColor = Tema.TextoSuave };
+
+            dgvHistorial.SetBounds(24, 92, 684, 356);
+            DgvDetalle.SetBounds(724, 92, 312, 356);
+
+            foreach (DataGridView grilla in new[] { dgvHistorial, DgvDetalle })
+            {
+                grilla.ReadOnly = true;
+                grilla.AllowUserToAddRows = false;
+                grilla.AllowUserToDeleteRows = false;
+                grilla.AllowUserToResizeRows = false;
+                grilla.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+                grilla.MultiSelect = false;
+                grilla.RowHeadersVisible = false;
+            }
+
+            Controls.Add(_lblSaldo);
+            Controls.Add(ayuda);
+            Controls.Add(tituloMovimientos);
+            Controls.Add(tituloProductos);
+        }
 
         private void FrmHistorialDelDeudor_Load_1(object sender, EventArgs e)
         {
-            ClienteNegocio negocio = new ClienteNegocio();
-            // 'idDeudor' es el que recibiste al abrir el form
-            dgvHistorial.DataSource = negocio.ListarHistorialMantenimiento(cliente.Id);
+            try
+            {
+                List<MovimientoCuenta> movimientos = new ClienteNegocio().ListarHistorialMantenimiento(cliente.Id);
+                dgvHistorial.DataSource = movimientos;
+                ArmarColumnasHistorial();
+
+                decimal saldo = movimientos.Count > 0 ? movimientos[0].Saldo : 0m;   // el primero es el más nuevo
+                _lblSaldo.Text = saldo > 0 ? "Debe hoy: " + saldo.ToString("C2")
+                               : saldo < 0 ? "Tiene a favor: " + (-saldo).ToString("C2")
+                               : "No debe nada";
+                _lblSaldo.ForeColor = saldo > 0 ? Color.Red : Color.Green;
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Registrar(ex, "Historial del deudor");
+                MessageBox.Show("No se pudo cargar el historial: " + ex.Message, "Historial", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
-            private void dgvHistorial_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
-            {
-                // 1. Verificamos que no estemos en la fila de encabezado
-                if (e.RowIndex < 0) return;
-
-                // 2. Obtenemos el objeto completo de la fila actual
-                // Asegurate que el DataSource sea la lista de 'MovimientoCuenta'
-                if (dgvHistorial.Rows[e.RowIndex].DataBoundItem is MovimientoCuenta mov)
-                {
-                    // 3. Si es una VENTA, pintamos el texto de ROJO (Debe)
-                    if (mov.Tipo == "FIÓ")
-                    {
-                        dgvHistorial.Rows[e.RowIndex].DefaultCellStyle.ForeColor = Color.Red;
-                        dgvHistorial.Rows[e.RowIndex].DefaultCellStyle.SelectionBackColor = Color.Red; // Opcional: fondo al seleccionar
-                    }
-                    // 4. Si es un PAGO, pintamos el texto de VERDE (Haber/Pago)
-                    else if (mov.Tipo == "PAGÓ")
-                    {
-                        dgvHistorial.Rows[e.RowIndex].DefaultCellStyle.ForeColor = Color.Green;
-                        dgvHistorial.Rows[e.RowIndex].DefaultCellStyle.SelectionBackColor = Color.Green;
-                    }
-                }
-            }
-
-        private void OcultarColumnas()
+        private void ArmarColumnasHistorial()
         {
-            DgvDetalle.Columns["Id"].Visible = false;
-            DgvDetalle.Columns["IdVenta"].Visible = false;
-           
+            Columna(dgvHistorial, "Fecha", 140, "dd/MM/yy HH:mm", false);
+            Columna(dgvHistorial, "Tipo", 140, null, false);
+            Columna(dgvHistorial, "Compra", 80, "N2", true);
+            Columna(dgvHistorial, "Pago", 80, "N2", true);
+            Columna(dgvHistorial, "Fio", 80, "N2", true);
+            Columna(dgvHistorial, "Saldo", 110, "N2", true);
+            foreach (string oculta in new[] { "IdVenta", "EsFiado", "CambioDeuda" })
+                if (dgvHistorial.Columns[oculta] != null)
+                    dgvHistorial.Columns[oculta].Visible = false;
+        }
+
+        private static void Columna(DataGridView grilla, string nombre, int peso, string formato, bool numero)
+        {
+            DataGridViewColumn c = grilla.Columns[nombre];
+            if (c == null)
+                return;
+
+            c.FillWeight = peso;
+            c.SortMode = DataGridViewColumnSortMode.NotSortable;
+            if (formato != null)
+                c.DefaultCellStyle.Format = formato;
+            if (numero)
+            {
+                c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+                c.HeaderCell.Style.Alignment = DataGridViewContentAlignment.MiddleRight;
+            }
+        }
+
+        // Compras fiadas en rojo, pagos en verde (también al estar elegidas).
+        private void dgvHistorial_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        {
+            if (e.RowIndex < 0)
+                return;
+
+            var mov = dgvHistorial.Rows[e.RowIndex].DataBoundItem as MovimientoCuenta;
+            if (mov == null)
+                return;
+
+            Color color = mov.EsFiado ? Color.Red : Color.Green;
+            e.CellStyle.ForeColor = color;
+            e.CellStyle.SelectionForeColor = color;
+
+            // Lo que realmente quedó fiado, resaltado.
+            if (mov.EsFiado && dgvHistorial.Columns[e.ColumnIndex].Name == "Fio")
+                e.CellStyle.Font = Tema.Fuente(10f, true);
         }
 
         private void dgvHistorial_SelectionChanged(object sender, EventArgs e)
         {
+            var seleccionado = dgvHistorial.CurrentRow?.DataBoundItem as MovimientoCuenta;
 
-            if (dgvHistorial.CurrentRow == null) return;
-
-            MovimientoCuenta seleccionado = (MovimientoCuenta)dgvHistorial.CurrentRow.DataBoundItem;
-
-            // Solo buscar detalle si es una venta fiada, no un pago
-            if (seleccionado.Tipo == "FIÓ" && seleccionado.IdVenta > 0)
+            // Solo las compras fiadas tienen productos; un pago no.
+            if (seleccionado == null || !seleccionado.EsFiado)
             {
-                ClienteNegocio negocio = new ClienteNegocio();
-                DgvDetalle.DataSource = negocio.ObtenerDetalleFiadoPorIdVenta(seleccionado.IdVenta);
-                DgvDetalle.Columns["Articulo"].Visible = false;
-                DgvDetalle.Columns["Venta"].Visible = false;
-                DgvDetalle.Columns["Id"].Visible = false;
-                DgvDetalle.Columns["IdVenta"].Visible = false;
-                DgvDetalle.Columns["IdProducto"].Visible = false;
-                DgvDetalle.Columns["PrecioCostoUnitario"].Visible = false;
-                DgvDetalle.Columns["PrecioVentaUnitario"].Visible = false;
+                DgvDetalle.DataSource = null;
+                return;
             }
-            else
+
+            try
             {
-                DgvDetalle.DataSource = null; // Limpiar si es un pago
+                DgvDetalle.DataSource = new ClienteNegocio().ObtenerDetalleFiadoPorIdVenta(seleccionado.IdVenta);
+                foreach (string oculta in new[] { "Articulo", "Venta", "Id", "IdVenta", "IdProducto", "PrecioCostoUnitario", "PrecioVentaUnitario" })
+                    if (DgvDetalle.Columns[oculta] != null)
+                        DgvDetalle.Columns[oculta].Visible = false;
+
+                Titulo(DgvDetalle, "Cantidad", "Cant.", 65, null, true);
+                Titulo(DgvDetalle, "Monto", "Importe", 90, "N2", true);
+                Titulo(DgvDetalle, "NombreProducto", "Producto", 160, null, false);
+                if (DgvDetalle.Columns["NombreProducto"] != null)
+                    DgvDetalle.Columns["NombreProducto"].DisplayIndex = 0;
+            }
+            catch (Exception ex)
+            {
+                RegistroErrores.Registrar(ex, "Historial del deudor: productos de la compra");
+                DgvDetalle.DataSource = null;
             }
         }
-    }
-    }
-    
 
+        private static void Titulo(DataGridView grilla, string nombre, string texto, int peso, string formato, bool numero)
+        {
+            DataGridViewColumn c = grilla.Columns[nombre];
+            if (c == null)
+                return;
+
+            c.HeaderText = texto;
+            Columna(grilla, nombre, peso, formato, numero);
+        }
+    }
+}

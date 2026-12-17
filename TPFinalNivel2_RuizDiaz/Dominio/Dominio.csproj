@@ -45,6 +45,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Articulos.cs" />
+    <Compile Include="ArticuloVendido.cs" />
     <Compile Include="categoria.cs" />
     <Compile Include="CategoriaPagosVarios.cs" />
     <Compile Include="Class1.cs" />

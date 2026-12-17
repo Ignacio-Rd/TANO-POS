@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Negocios;
 using Negocio_;
+using Negocio_.Calculos;
 using Dominio;
 
 namespace TPFinalNivel2_RuizDiaz
@@ -18,12 +19,77 @@ namespace TPFinalNivel2_RuizDiaz
         private List<Dominio.Articulos> listaArticulos = new List<Dominio.Articulos>();
 
         private Button _btnVerTodos;
+        private Button _btnUltimoCambio;
+        private Label _lblFiltroCodigo;
+        private TextBox _txtFiltroCodigo;
 
         public Form1()
         {
             InitializeComponent();
             CrearBotonVerTodos();
+            CrearFiltroPorCodigo();
             Diseno.Estilizador.Aplicar(this);
+            UbicarFiltros();
+        }
+
+        // Dos filtros, uno debajo del otro: por código (arriba) y por nombre (el de siempre, que también busca por marca).
+        private void CrearFiltroPorCodigo()
+        {
+            label1.Text = "Filtro por nombre:";
+
+            _lblFiltroCodigo = new Label
+            {
+                Name = "LblFiltroCodigo",
+                Text = "Filtro por código:",
+                AutoSize = true,
+                Font = label1.Font,
+                ForeColor = label1.ForeColor
+            };
+            _txtFiltroCodigo = new TextBox
+            {
+                Name = "TxtFiltroCodigo",
+                Font = txtFiltro.Font,
+                Size = txtFiltro.Size,
+                TabIndex = txtFiltro.TabIndex
+            };
+            _txtFiltroCodigo.TextChanged += (s, e) => AplicarFiltros();
+            // Un lector de códigos de barras manda Enter al final: no tiene que sonar el "beep".
+            _txtFiltroCodigo.KeyDown += (s, e) =>
+            {
+                if (e.KeyCode == Keys.Enter)
+                    e.SuppressKeyPress = true;
+            };
+
+            Controls.Add(_lblFiltroCodigo);
+            Controls.Add(_txtFiltroCodigo);
+        }
+
+        // Se acomoda después del Estilizador, porque cambia la tipografía (y con ella el ancho de las etiquetas).
+        private void UbicarFiltros()
+        {
+            // Mismo aspecto que el filtro de siempre (el Estilizador le cambió la tipografía).
+            _txtFiltroCodigo.Font = txtFiltro.Font;
+            _lblFiltroCodigo.Font = label1.Font;
+
+            int fila = Math.Max(txtFiltro.Height, label1.Height) + 8;
+            int anchoEtiquetas = Math.Max(label1.PreferredWidth, _lblFiltroCodigo.PreferredWidth);
+            int xTexto = label1.Left + anchoEtiquetas + 8;
+
+            // Los cuadros terminan donde terminaba el filtro de siempre (o un poco más allá si las etiquetas los achican),
+            // pero sin que el botón "VER TODOS" llegue a la etiqueta RUBRO.
+            int derecha = Math.Max(txtFiltro.Right, xTexto + 240);
+            derecha = Math.Min(derecha, label4.Left - 20 - _btnVerTodos.Width);
+            int ancho = Math.Max(160, derecha - xTexto);
+
+            txtFiltro.SetBounds(xTexto, txtFiltro.Top, ancho, txtFiltro.Height);
+            _txtFiltroCodigo.SetBounds(xTexto, txtFiltro.Top - fila, ancho, txtFiltro.Height);
+
+            label1.Top = txtFiltro.Top + (txtFiltro.Height - label1.Height) / 2;
+            _lblFiltroCodigo.ForeColor = label1.ForeColor;
+            _lblFiltroCodigo.Location = new Point(label1.Left, _txtFiltroCodigo.Top + (_txtFiltroCodigo.Height - label1.Height) / 2);
+
+            _btnVerTodos.Location = new Point(txtFiltro.Right + 12, txtFiltro.Top);
+            _btnUltimoCambio.Location = new Point(label1.Left, Math.Max(8, _txtFiltroCodigo.Top - fila));
         }
 
         // Botón que aparece al lado del filtro cuando la grilla muestra solo lo que se acaba de modificar.
@@ -41,7 +107,7 @@ namespace TPFinalNivel2_RuizDiaz
             _btnVerTodos.Click += (s, e) => MostrarTodos();
             Controls.Add(_btnVerTodos);
 
-            var btnUltimoCambio = new Button
+            var btnUltimoCambio = _btnUltimoCambio = new Button
             {
                 Name = "BtnUltimoCambioPrecios",
                 Text = "ÚLTIMO CAMBIO DE PRECIOS",
@@ -80,6 +146,7 @@ namespace TPFinalNivel2_RuizDiaz
         private void MostrarTodos()
         {
             _btnVerTodos.Visible = false;
+            _txtFiltroCodigo.Clear();
             txtFiltro.Clear();
             dgvArticulos.DataSource = listaArticulos;
             ocultarColumnas();
@@ -256,19 +323,20 @@ namespace TPFinalNivel2_RuizDiaz
 
         private void txtFiltro_TextChanged(object sender, EventArgs e)
         {
-            List<Dominio.Articulos> listafiltrada;
+            AplicarFiltros();
+        }
 
-            string filtro = txtFiltro.Text;
+        // Combina el filtro por código y el filtro por nombre (o marca). Sin filtros se ve la lista completa.
+        private void AplicarFiltros()
+        {
+            if (_txtFiltroCodigo == null)
+                return;
+
             _btnVerTodos.Visible = false;
 
-            if (filtro.Length >= 3)
-            {
-                listafiltrada = listaArticulos.FindAll(x => x.Nombre.ToUpper().Contains(filtro.ToUpper()) || x.Marca.Descripcion.ToUpper().Contains(filtro.ToUpper()));
-            }
-            else
-            {
-                listafiltrada = listaArticulos;
-            }
+            List<Dominio.Articulos> listafiltrada = FiltroArticulos.HayFiltro(_txtFiltroCodigo.Text, txtFiltro.Text)
+                ? FiltroArticulos.Filtrar(listaArticulos, _txtFiltroCodigo.Text, txtFiltro.Text)
+                : listaArticulos;
 
             dgvArticulos.DataSource = null;
             dgvArticulos.DataSource = listafiltrada;

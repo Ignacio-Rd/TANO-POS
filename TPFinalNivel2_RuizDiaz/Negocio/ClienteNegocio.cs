@@ -80,6 +80,13 @@ namespace Negocio_
             finally { datos.CerrarConexion(); }
         }
 
+        // Historial de un deudor, del movimiento más nuevo al más viejo: sus compras fiadas y sus pagos, con el saldo que le
+        // quedó después de cada uno.
+        // En cada compra fiada se ve el pago parcial y lo que realmente quedó fiado:
+        //  - "PAGA AHORA" al fiar: se fía toda la compra y lo entregado se guarda como cobro del mismo cliente con la misma
+        //    fecha y hora. Ese cobro se muestra en la fila de la compra (Pagó) y no como un pago aparte.
+        //  - Fiado parcial anterior (fiar solo algunas unidades): lo pagado quedó como otra venta, sin cliente, a la misma hora.
+        // Son los mismos criterios del detalle de venta fiada del historial de ventas y del cierre de caja.
         public List<MovimientoCuenta> ListarHistorialMantenimiento(int idCliente)
         {
             List<MovimientoCuenta> lista = new List<MovimientoCuenta>();
@@ -88,46 +95,87 @@ namespace Negocio_
             try
             {
                 datos.SetearConsulta(@"
-    SELECT V.Id AS IdVenta, V.Fecha, V.Total AS Monto, 'FIÓ' AS Tipo 
-    FROM VENTAS V
-    INNER JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo
-    WHERE V.IdCliente = @idV AND M.metodo_pago = 'FIADO'
-    
+    SELECT V.Id AS IdVenta, CAST(NULL AS int) AS IdCobro, V.Fecha, V.Total,
+           ISNULL(PC.Monto, 0) AS PagoAlFiar, ISNULL(VA.Total, 0) AS PagadoAparte
+    FROM Ventas V
+    OUTER APPLY (SELECT SUM(P.Monto) AS Monto FROM PAGOS_DEUDORES P
+                 WHERE P.IdCliente = V.IdCliente AND P.Fecha = V.Fecha) PC
+    OUTER APPLY (SELECT TOP 1 V3.Total FROM Ventas V3
+                 WHERE V3.Fecha = V.Fecha AND V3.Id <> V.Id AND V3.IdCliente IS NULL
+                   AND V3.id_metodo NOT IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO')
+                 ORDER BY V3.Id) VA
+    WHERE V.IdCliente = @id
+      AND V.id_metodo IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO')
+
     UNION ALL
-    
-    SELECT NULL AS IdVenta, Fecha, Monto, 'PAGÓ' AS Tipo 
-    FROM PAGOS_DEUDORES 
-    WHERE IdCliente = @idP
-    
-    ORDER BY Fecha DESC");
 
-                datos.setearParametro("@idV", idCliente);
-                datos.setearParametro("@idP", idCliente);
+    SELECT NULL, P.Id, P.Fecha, P.Monto, 0, 0
+    FROM PAGOS_DEUDORES P
+    WHERE P.IdCliente = @id
+      AND NOT EXISTS (SELECT 1 FROM Ventas VF
+                      WHERE VF.IdCliente = P.IdCliente AND VF.Fecha = P.Fecha
+                        AND VF.id_metodo IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO'))");
 
+                datos.setearParametro("@id", idCliente);
                 datos.EjecutarLectura();
 
+                var orden = new List<Tuple<MovimientoCuenta, int>>();
                 while (datos.Lector.Read())
                 {
-                    MovimientoCuenta aux = new MovimientoCuenta();
-                    aux.Fecha = (DateTime)datos.Lector["Fecha"];
-                    aux.Monto = (decimal)datos.Lector["Monto"];
-                    aux.Tipo = (string)datos.Lector["Tipo"];
-                    aux.IdVenta = datos.Lector["IdVenta"] != DBNull.Value
-                    ? (int)datos.Lector["IdVenta"]
-                    : 0; // 0 significa que es un pago, no una venta
+                    var l = datos.Lector;
+                    DateTime fecha = (DateTime)l["Fecha"];
+                    decimal total = Convert.ToDecimal(l["Total"]);
 
-                    lista.Add(aux);
+                    if (l["IdVenta"] != DBNull.Value)
+                    {
+                        int idVenta = Convert.ToInt32(l["IdVenta"]);
+                        orden.Add(Tuple.Create(MovimientoFiado(fecha, idVenta, total, Convert.ToDecimal(l["PagoAlFiar"]),
+                                                               Convert.ToDecimal(l["PagadoAparte"])), idVenta));
+                    }
+                    else
+                    {
+                        orden.Add(Tuple.Create(new MovimientoCuenta { Fecha = fecha, Tipo = MovimientoCuenta.TipoPago, Pago = total },
+                                               Convert.ToInt32(l["IdCobro"])));
+                    }
                 }
 
+                // Del más viejo al más nuevo para ir sumando el saldo (a igual hora: primero lo fiado, después los pagos).
+                lista = orden.OrderBy(x => x.Item1.Fecha).ThenBy(x => x.Item1.EsFiado ? 0 : 1).ThenBy(x => x.Item2)
+                             .Select(x => x.Item1).ToList();
+                CalcularSaldos(lista);
+                lista.Reverse();
                 return lista;
-            }
-            catch (Exception)
-            {
-                throw;
             }
             finally
             {
                 datos.CerrarConexion();
+            }
+        }
+
+        // Una compra fiada. 'total' es lo que se fió en la venta; 'pagoAlFiar' lo entregado en el momento ("PAGA AHORA",
+        // ya incluido en el total); 'pagadoAparte' lo pagado en la venta aparte de un fiado parcial anterior (no incluido).
+        internal static MovimientoCuenta MovimientoFiado(DateTime fecha, int idVenta, decimal total, decimal pagoAlFiar, decimal pagadoAparte)
+        {
+            decimal pagado = pagoAlFiar + pagadoAparte;
+            return new MovimientoCuenta
+            {
+                Fecha = fecha,
+                IdVenta = idVenta,
+                Tipo = pagado > 0 ? MovimientoCuenta.TipoFioConPagoParcial : MovimientoCuenta.TipoFio,
+                Compra = total + pagadoAparte,
+                Pago = pagado > 0 ? pagado : (decimal?)null,
+                Fio = total - pagoAlFiar
+            };
+        }
+
+        // Saldo después de cada movimiento; la lista tiene que venir del más viejo al más nuevo.
+        internal static void CalcularSaldos(IList<MovimientoCuenta> movimientos)
+        {
+            decimal saldo = 0m;
+            foreach (MovimientoCuenta m in movimientos)
+            {
+                saldo += m.CambioDeuda;
+                m.Saldo = saldo;
             }
         }
 

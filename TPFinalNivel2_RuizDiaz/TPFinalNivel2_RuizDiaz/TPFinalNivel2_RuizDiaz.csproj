@@ -230,6 +230,11 @@
     <Compile Include="Auditoria\VentasEliminadasForm.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Informes\InformeArticulosForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Informes\ImpresionInformeArticulos.cs" />
+    <Compile Include="Informes\FirmaResponsable.cs" />
     <Compile Include="Infraestructura\InstanciaUnica.cs" />
     <Compile Include="Infraestructura\LectorNumerico.cs" />
     <Compile Include="Infraestructura\ManejadorErrores.cs" />
