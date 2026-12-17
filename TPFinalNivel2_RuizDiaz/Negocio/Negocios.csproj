@@ -60,6 +60,7 @@
     <Compile Include="Calculos\CalculadoraPagos.cs" />
     <Compile Include="Calculos\CalculadoraVenta.cs" />
     <Compile Include="Calculos\ConciliacionCaja.cs" />
+    <Compile Include="Calculos\FiltroArticulos.cs" />
     <Compile Include="Calculos\IPorcentajeMetodoPago.cs" />
     <Compile Include="Calculos\ServicioCobro.cs" />
     <Compile Include="Calculos\SesionPagoMixto.cs" />
@@ -67,6 +68,7 @@
     <Compile Include="ClienteNegocio.cs" />
     <Compile Include="ConexionConfig.cs" />
     <Compile Include="ImpresionNeogcio.cs" />
+    <Compile Include="InformeArticulosNegocio.cs" />
     <Compile Include="Impresion\EstadoImpresoraWmi.cs" />
     <Compile Include="Impresion\Impresion.cs" />
     <Compile Include="AjustePreciosNegocio.cs" />

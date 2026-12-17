@@ -17,7 +17,7 @@ namespace TPFinalNivel2_RuizDiaz
             ConstruirInterfaz();
         }
 
-        // Teclas rápidas globales de la pantalla principal (F1..F11, Ctrl+P). Se resuelven antes que cualquier control.
+        // Teclas rápidas globales de la pantalla principal (F1..F12, Ctrl+P). Se resuelven antes que cualquier control.
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             Action accion;
@@ -53,6 +53,7 @@ namespace TPFinalNivel2_RuizDiaz
         private void AbrirHistorialDeVentas() { AbrirModulo(() => new Venta_Por_Venta()); }
         private void AbrirVentasPorProducto() { AbrirModulo(() => new CUANTO_SE_VENDIÓ_POR_PRODUCTO()); }
         private void AbrirTotalPorDia() { AbrirModulo(() => new VentaTotalDia()); }
+        private void AbrirInformeDeArticulos() { AbrirModulo(() => new Informes.InformeArticulosForm()); }
         private void AbrirImpresora() { AbrirModulo(() => new Configurar_Impresora()); }
 
         // Igual que antes: si ya hay una ventana de ingreso de mercadería abierta, se la trae al frente.

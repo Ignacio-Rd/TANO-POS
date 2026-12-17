@@ -106,6 +106,7 @@ namespace TPFinalNivel2_RuizDiaz
             AgregarItem(menu, "Historial de ventas", "\uE81C", "F9", Keys.F9, AbrirHistorialDeVentas, ref fila);
             AgregarItem(menu, "Ventas por producto", "\uE8EC", "F10", Keys.F10, AbrirVentasPorProducto, ref fila);
             AgregarItem(menu, "Total por día", "\uE787", "F11", Keys.F11, AbrirTotalPorDia, ref fila);
+            AgregarItem(menu, "Informe de artículos", "\uE8FD", "F12", Keys.F12, AbrirInformeDeArticulos, ref fila);
 
             _atajos[Keys.Control | Keys.P] = AbrirImpresora;
 
@@ -527,7 +528,7 @@ namespace TPFinalNivel2_RuizDiaz
             lista.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
             lista.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            AgregarAtajo(lista, "F1 – F11", "Abrir un módulo del menú");
+            AgregarAtajo(lista, "F1 – F12", "Abrir un módulo del menú");
             AgregarAtajo(lista, "↑  ↓  Enter", "Moverse por el menú y abrir");
             AgregarAtajo(lista, "Ctrl+P", "Configurar la impresora");
             AgregarAtajo(lista, "En ventas:", "");

@@ -337,7 +337,7 @@ namespace TPFinalNivel2_RuizDiaz
             // ══════════════════════════════════════════════
             if (_seccionActual == 4)
             {
-                if (Cortar(120)) return;
+                if (Cortar(70 + Informes.FirmaResponsable.Alto(g, fReg))) return;   // el total y la firma van juntos
                 // En lugar de usar info.TotalGeneralRecaudado,
                 // usá el mismo totalFondos que ya calculaste arriba
                 g.FillRectangle(Brushes.Black, x, (int)y, anchoUtil, 40);
@@ -347,8 +347,8 @@ namespace TPFinalNivel2_RuizDiaz
 
 
 
-                g.DrawLine(Pens.Black, x + 50, (int)y, x + 250, (int)y);
-                g.DrawString("Firma Responsable", fReg, Brushes.Black, x + 90, y + 5);
+                // Lo tiene que firmar un responsable: firma, aclaración y fecha.
+                y = Informes.FirmaResponsable.Dibujar(g, x, y, anchoUtil, fReg);
 
                 _seccionActual = 5;
             }
