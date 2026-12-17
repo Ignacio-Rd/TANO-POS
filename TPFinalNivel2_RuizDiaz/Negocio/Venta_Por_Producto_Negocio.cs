@@ -287,28 +287,20 @@ namespace Negocio_
             AccesoDATOS datos = new AccesoDATOS();
             try
             {
+                // Solo cuántas unidades salieron físicamente del negocio, con cualquier medio de pago (las fiadas también).
+                // Cada unidad está en una sola línea de una sola venta, así que no se cuenta dos veces. La plata cobrada
+                // por cada medio está en el historial de ventas y en el cierre de caja.
                 // 1. Unimos Venta_Por_Producto con ARTICULOS para filtrar por Código de Barras
-                // 2. Unimos con Ventas para las fechas y con los pagos de la venta para los recargos: el importe de cada línea
-                //    se recarga con lo que la venta cobró de más (o de menos) sobre su subtotal. Con un solo medio es su porcentaje;
-                //    en un pago mixto es el recargo combinado de todos los medios (Total cobrado / subtotal). Las ventas
-                //    históricas no guardaron ese subtotal: se recargan con el porcentaje del método, como siempre.
+                // 2. Unimos con Ventas para las fechas
                 datos.SetearConsulta(@"
             SELECT
-                ISNULL(SUM(VP.Cantidad), 0) AS UnidadesVendidas,
-                ISNULL(SUM(VP.ImporteLinea * CASE WHEN PV.Historica = 0 AND PV.Base <> 0 THEN PV.Cobrado / PV.Base
-                                                  ELSE 1 + ISNULL(M.porcentaje, 0) / 100 END), 0) AS TotalRecaudado
+                ISNULL(SUM(VP.Cantidad), 0) AS UnidadesVendidas
             FROM Venta_Por_Producto VP
             INNER JOIN Ventas V ON VP.IdVenta = V.Id
             INNER JOIN ARTICULOS A ON VP.IdArticulo = A.Id
-            LEFT JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo
-            LEFT JOIN (SELECT IdVenta, SUM(Total) AS Cobrado, SUM(ISNULL(MontoBase, 0)) AS Base, MAX(CAST(EsHistorica AS int)) AS Historica
-                       FROM vw_PagosVenta
-                       WHERE Fecha >= @fechainicio AND Fecha <= @fechafinal
-                       GROUP BY IdVenta) PV ON PV.IdVenta = V.Id
-            WHERE A.Codigo = @codigoBarra 
-              AND V.Fecha >= @fechainicio 
-              AND V.Fecha <= @fechafinal
-              AND M.metodo_pago <> 'FIADO' ");
+            WHERE A.Codigo = @codigoBarra
+              AND V.Fecha >= @fechainicio
+              AND V.Fecha <= @fechafinal ");
 
                 datos.setearParametro("@codigoBarra", IdArticulo);
                 datos.setearParametro("@fechainicio", FechaInicio);
@@ -359,14 +351,26 @@ SELECT
      INNER JOIN metodos_de_pago M ON PV.IdMetodoPago = M.id_metodo
      WHERE M.metodo_pago = 'Efectivo' AND PV.Fecha BETWEEN @inicio AND @fin) as GastosVariosEfectivo,
 
-    -- COBROS TOTALES (todos los métodos)
-    (SELECT ISNULL(SUM(Monto), 0) FROM PAGOS_DEUDORES 
-     WHERE Fecha BETWEEN @inicio AND @fin) as CobrosTotales,
+    -- COBROS DE DEUDAS (todos los métodos). No incluye lo entregado al fiar (""PAGA AHORA""): eso no es deuda vieja,
+    -- se descuenta del fiado nuevo. La plata igual está en el efectivo y en cada medio (consultas de arriba y de abajo).
+    (SELECT ISNULL(SUM(P.Monto), 0) FROM PAGOS_DEUDORES P
+     WHERE P.Fecha BETWEEN @inicio AND @fin
+       AND NOT EXISTS (SELECT 1 FROM Ventas VF
+                       WHERE VF.IdCliente = P.IdCliente AND VF.Fecha = P.Fecha
+                         AND VF.id_metodo IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO'))) as CobrosTotales,
 
-    -- FIADO NUEVO
-    (SELECT ISNULL(SUM(Total), 0) FROM Ventas V
+    -- VENTAS FIADAS (total de las compras fiadas, con lo que se entregó al fiarlas)
+    (SELECT ISNULL(SUM(V.Total), 0) FROM Ventas V
      INNER JOIN metodos_de_pago M ON V.id_metodo = M.id_metodo
-     WHERE M.metodo_pago = 'FIADO' AND V.Fecha BETWEEN @inicio AND @fin) as FiadoNuevo,
+     WHERE M.metodo_pago = 'FIADO' AND V.Fecha BETWEEN @inicio AND @fin) as FiadoBruto,
+
+    -- ENTREGADO AL FIAR (""PAGA AHORA""): el cobro con el mismo cliente y la misma hora que su venta fiada
+    -- (si la venta está en el período, el cobro también). Ya está sumado al efectivo y a cada medio.
+    (SELECT ISNULL(SUM(P.Monto), 0) FROM PAGOS_DEUDORES P
+     WHERE P.Fecha BETWEEN @inicio AND @fin
+       AND EXISTS (SELECT 1 FROM Ventas VF
+                   WHERE VF.IdCliente = P.IdCliente AND VF.Fecha = P.Fecha
+                     AND VF.id_metodo IN (SELECT id_metodo FROM metodos_de_pago WHERE metodo_pago = 'FIADO'))) as EntregadoAlFiar,
 
     -- VENTAS PAGADAS CON MAS DE UN MEDIO (sus partes ya están sumadas a cada medio)
     (SELECT COUNT(*) FROM (SELECT PV.IdVenta FROM vw_PagosVenta PV
@@ -396,7 +400,9 @@ SELECT
                     // Neto efectivo = Entradas - Proveedores - Gastos Varios
                     informe.EfectivoVentas = ConciliacionCaja.EfectivoNeto(entradasEfectivo, informe.PagosAProveedores, informe.GastosVariosEfectivo);
                     informe.CobroDeudores = (decimal)datos.Lector["CobrosTotales"];
-                    informe.VentasFiadasNuevas = (decimal)datos.Lector["FiadoNuevo"];
+                    // Lo que quedó fiado = las compras fiadas - lo que entregaron al fiarlas.
+                    informe.EntregadoAlFiar = (decimal)datos.Lector["EntregadoAlFiar"];
+                    informe.VentasFiadasNuevas = (decimal)datos.Lector["FiadoBruto"] - informe.EntregadoAlFiar;
                     informe.VentasConPagoMixto = Convert.ToInt32(datos.Lector["VentasMixtas"]);
                     informe.SaldoHistorico = (decimal)datos.Lector["SaldoTotalReal"];
                 }

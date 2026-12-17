@@ -32,6 +32,11 @@ namespace TPFinalNivel2_RuizDiaz
         private const int AltoNormal = 500;
         private const int AltoMixto = 540;
 
+        // En el pago mixto la tarjeta del total es más baja que en el cobro normal. Su alto se calcula con la letra real
+        // del importe (no un número fijo): así el total no se corta con letra más grande o con la escala de Windows en 125 %.
+        private const float LetraTotalMixto = 28f;
+        private const int AltoTarjetaTotalMixtoBase = 100;   // con el que se calculó AltoMixto
+
         private SesionPagoMixto _mixto;
         private bool _mixtoActivo;
 
@@ -46,6 +51,7 @@ namespace TPFinalNivel2_RuizDiaz
 
         private TarjetaPanel _tarjetaPagos;
         private Label _lblMedio;
+        private Label _lblMontoTitulo;
         private TextBox _txtMonto;
         private Label _lblPrevia;
         private ListBox _lstPagos;
@@ -86,18 +92,10 @@ namespace TPFinalNivel2_RuizDiaz
             _lstPagos.DrawItem += DibujarLineaDePago;
             tarjeta.Controls.Add(_lstPagos);
 
-            // Saldo restante (siempre a la vista, abajo)
+            // Saldo restante (siempre a la vista, abajo).
+            // Dentro de cada fila el control con Dock=Fill se agrega PRIMERO: así se acomoda último y ocupa solo el lugar
+            // que dejan los de Dock=Right (si se agrega al final, se acomoda primero y queda debajo de los otros).
             var filaSaldo = new Panel { Dock = DockStyle.Bottom, Height = 38, BackColor = Color.Transparent };
-            _lblSaldo = new Label
-            {
-                Dock = DockStyle.Right,
-                Width = 330,
-                AutoSize = false,
-                Font = Tema.Fuente(17f, true),
-                TextAlign = ContentAlignment.MiddleRight,
-                BackColor = Color.Transparent
-            };
-            filaSaldo.Controls.Add(_lblSaldo);
             filaSaldo.Controls.Add(new Label
             {
                 Text = "Saldo restante",
@@ -108,6 +106,16 @@ namespace TPFinalNivel2_RuizDiaz
                 TextAlign = ContentAlignment.MiddleLeft,
                 BackColor = Color.Transparent
             });
+            _lblSaldo = new Label
+            {
+                Dock = DockStyle.Right,
+                Width = 330,
+                AutoSize = false,
+                Font = Tema.Fuente(17f, true),
+                TextAlign = ContentAlignment.MiddleRight,
+                BackColor = Color.Transparent
+            };
+            filaSaldo.Controls.Add(_lblSaldo);
             tarjeta.Controls.Add(filaSaldo);
 
             // Vista previa de la línea que se va a agregar (o el aviso de lo que falta / lo que salió mal)
@@ -123,8 +131,32 @@ namespace TPFinalNivel2_RuizDiaz
             };
             tarjeta.Controls.Add(_lblPrevia);
 
-            // Medio y monto
+            // Medio y monto (mismo orden que la fila del saldo: primero el Fill, después los de la derecha, de adentro hacia el borde)
             var filaEntrada = new Panel { Dock = DockStyle.Top, Height = 46, BackColor = Color.Transparent };
+
+            _lblMedio = new Label
+            {
+                Dock = DockStyle.Fill,
+                AutoSize = false,
+                AutoEllipsis = true,
+                Font = Tema.Fuente(15f, true),
+                ForeColor = Tema.SeleccionTexto,
+                BackColor = Tema.Seleccion,
+                TextAlign = ContentAlignment.MiddleCenter
+            };
+            filaEntrada.Controls.Add(_lblMedio);
+
+            filaEntrada.Controls.Add(_lblMontoTitulo = new Label
+            {
+                Text = "Monto  $",
+                Dock = DockStyle.Right,
+                Width = 92,
+                AutoSize = false,
+                Font = Tema.Fuente(11f, true),
+                ForeColor = Tema.TextoSuave,
+                TextAlign = ContentAlignment.MiddleRight,
+                BackColor = Color.Transparent
+            });
 
             _txtMonto = new TextBox
             {
@@ -139,29 +171,6 @@ namespace TPFinalNivel2_RuizDiaz
             _txtMonto.KeyPress += MontoMixto_KeyPress;
             _txtMonto.TextChanged += (s, e) => { if (_mixtoActivo) ActualizarPreviaMixta(); };
             filaEntrada.Controls.Add(_txtMonto);
-
-            filaEntrada.Controls.Add(new Label
-            {
-                Text = "Monto  $",
-                Dock = DockStyle.Right,
-                Width = 92,
-                AutoSize = false,
-                Font = Tema.Fuente(11f, true),
-                ForeColor = Tema.TextoSuave,
-                TextAlign = ContentAlignment.MiddleRight,
-                BackColor = Color.Transparent
-            });
-
-            _lblMedio = new Label
-            {
-                Dock = DockStyle.Fill,
-                AutoSize = false,
-                Font = Tema.Fuente(15f, true),
-                ForeColor = Tema.SeleccionTexto,
-                BackColor = Tema.Seleccion,
-                TextAlign = ContentAlignment.MiddleCenter
-            };
-            filaEntrada.Controls.Add(_lblMedio);
             tarjeta.Controls.Add(filaEntrada);
 
             return tarjeta;
@@ -228,19 +237,26 @@ namespace TPFinalNivel2_RuizDiaz
             _tituloCobro.Visible = false;
             _subtituloCobro.Visible = false;
             _tarjetaMetodo.Visible = false;
-            _tarjetaTotal.Height = 100;
-            LblTotal.Font = Tema.Fuente(30f, true);
+            LblTotal.Font = Tema.Fuente(LetraTotalMixto, true);
+            _tarjetaTotal.Height = AltoTarjetaTotalMixto();
             _tarjetaPagos.Visible = true;
             _ayudaCobro.Text = AyudaCobroMixto;
             BtnFiar.Enabled = false;                 // fiar es su propio flujo: se vuelve con Esc
             _cuerpo.Padding = new Padding(32, 16, 32, 12);
-            ClientSize = new Size(ClientSize.Width, AltoMixto);
+            ClientSize = new Size(ClientSize.Width, AltoMixto + (_tarjetaTotal.Height - AltoTarjetaTotalMixtoBase));
             ResumeLayout(true);
             CenterToScreen();
 
             SugerirMonto();
             RefrescarPagoMixto();
             _txtMonto.Focus();
+        }
+
+        // Lo que ocupa el título de la tarjeta y sus márgenes, más el alto de una línea del importe con la letra que tiene.
+        private int AltoTarjetaTotalMixto()
+        {
+            int altoLinea = TextRenderer.MeasureText("$ 0.000.000,00", LblTotal.Font).Height;
+            return Math.Max(AltoTarjetaTotalMixtoBase, _tarjetaTotal.Padding.Vertical + altoLinea + 4);
         }
 
         private void SalirDePagoMixto()
@@ -441,8 +457,17 @@ namespace TPFinalNivel2_RuizDiaz
             Metodo_de_pago medio = _mixto.MedioActual;
             bool completa = _mixto.Completa;
 
-            _lblMedio.Text = completa ? "Todo repartido" : "◄   " + NombreConPorcentaje(medio) + "   ►";
-            _txtMonto.ReadOnly = completa;           // (no Enabled=false: el campo tiene que conservar el foco del teclado)
+            _lblMedio.Text = completa ? "Pago completo" : "◄   " + NombreConPorcentaje(medio) + "   ►";
+
+            // Con el pago completo no hay nada más para escribir: el monto desaparece y el foco pasa a FINALIZAR
+            // (Enter finaliza; Supr quita la última línea y el monto vuelve a aparecer).
+            bool habiaFocoEnMonto = _txtMonto.Focused;
+            _txtMonto.Visible = !completa;
+            _lblMontoTitulo.Visible = !completa;
+            if (completa)
+                ActiveControl = button1;
+            else if (habiaFocoEnMonto || ActiveControl == button1)
+                _txtMonto.Focus();
 
             _lstPagos.BeginUpdate();
             _lstPagos.Items.Clear();

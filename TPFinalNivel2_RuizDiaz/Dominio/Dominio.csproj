@@ -52,6 +52,8 @@
     <Compile Include="Compras.cs" />
     <Compile Include="DetalleCompra.cs" />
     <Compile Include="DetalleCompraProveedor.cs" />
+    <Compile Include="DetalleCobroDeuda.cs" />
+    <Compile Include="DetalleVentaFiada.cs" />
     <Compile Include="DetalleFiado.cs" />
     <Compile Include="EstadoImpresora.cs" />
     <Compile Include="InformeCaja.cs" />

@@ -91,6 +91,8 @@ namespace TPFinalNivel2_RuizDiaz.Auditoria
             Titulo("MetodoPago", "Método", null, 100);
             Titulo("Motivo", "Por qué", null, 220);
             Titulo("UnidadesRepuestas", "Unid. repuestas", null, 90);
+            // Lo que el cliente entregó al fiar la venta ("PAGA AHORA"): se anuló con ella y hubo que devolvérselo.
+            Titulo("EntregadoAlFiar", "Entregado al fiar (devuelto)", "C2", 130);
             Titulo("Productos", "Productos", null, 300);
         }
 

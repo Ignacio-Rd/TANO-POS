@@ -10,8 +10,9 @@ using TPFinalNivel2_RuizDiaz;
 
 namespace POS.Pruebas.Unitarias
 {
-    // La pantalla de fiado muestra lo que el cliente se lleva y cuántas unidades de cada cosa se fían:
-    // "paga la gaseosa y fía las papas". No se muestra la ventana ni se toca la base (no se dispara Load).
+    // La pantalla de fiado muestra lo que el cliente se lleva, y en "PAGA AHORA" se escribe lo que entrega en el momento:
+    // lo que se le suma a la deuda (total - lo que paga) se calcula solo. No se muestra la ventana ni se toca la base
+    // (no se dispara Load).
     [TestFixture]
     [NUnit.Framework.Category("Unitaria")]
     [Apartment(ApartmentState.STA)]
@@ -32,15 +33,6 @@ namespace POS.Pruebas.Unitarias
             return (T)pantalla.Controls.Find(nombre, true).Single();
         }
 
-        // Simula que el cajero escribió 'texto' en "A FIAR" de la fila y salió de la celda.
-        private static void Escribir(FIADO pantalla, int fila, string texto)
-        {
-            var grilla = Control<DataGridView>(pantalla, "dgvSeLleva");
-            grilla.Rows[fila].Cells["colAFiar"].Value = texto;
-            typeof(FIADO).GetMethod("dgvSeLleva_CellEndEdit", BindingFlags.NonPublic | BindingFlags.Instance)
-                         .Invoke(pantalla, new object[] { grilla, new DataGridViewCellEventArgs(grilla.Columns["colAFiar"].Index, fila) });
-        }
-
         // Control.Visible da false mientras la ventana no se mostró; lo que importa es lo que se pidió (el estado propio del control).
         private static bool PedidoVisible(Control control)
         {
@@ -48,10 +40,12 @@ namespace POS.Pruebas.Unitarias
                                         .Invoke(control, new object[] { 2 });
         }
 
-        private static string Monto(Form pantalla) { return Control<TextBox>(pantalla, "txtSumaDeuda").Text; }
+        private static void Paga(FIADO pantalla, string texto) { Control<TextBox>(pantalla, "txtPagaAhora").Text = texto; }
+        private static string SeLeSuma(FIADO pantalla) { return Control<Label>(pantalla, "lblSeLeSuma").Text; }
+        private static string Aviso(FIADO pantalla) { return Control<Label>(pantalla, "lblAviso").Text; }
 
         [Test]
-        public void MuestraUnaFilaPorProductoConLoQueSeLlevaYTodoParaFiar()
+        public void MuestraUnaFilaPorProductoYPorDefectoSeFiaTodo()
         {
             // 1 gaseosa de 100 y 3 papas de 50 = 250
             var carrito = Carrito((1, "Gaseosa", 100m, 1), (2, "Papas", 50m, 3));
@@ -63,84 +57,98 @@ namespace POS.Pruebas.Unitarias
                 Assert.That(grilla.Rows[0].Cells["colProducto"].Value, Is.EqualTo("Gaseosa"));
                 Assert.That(grilla.Rows[1].Cells["colProducto"].Value, Is.EqualTo("Papas"));
                 Assert.That(grilla.Rows[1].Cells["colLleva"].Value, Is.EqualTo(3));
-                Assert.That(grilla.Rows[1].Cells["colAFiar"].Value, Is.EqualTo(3), "por defecto se fía todo, como antes");
-                Assert.That(Monto(pantalla), Is.EqualTo(250m.ToString("0.00")));
-                Assert.That(Control<Label>(pantalla, "lblPagaAhora").Text, Does.Contain("0,00"));
-                Assert.That(PedidoVisible(Control<ComboBox>(pantalla, "cboPagaCon")), Is.False, "si se fía todo no hay nada que pagar ahora");
+                Assert.That(grilla.Rows[1].Cells["colSubtotal"].Value, Is.EqualTo(150m));
+                Assert.That(Control<TextBox>(pantalla, "txtPagaAhora").Text, Is.Empty, "arranca sin pago: se fía todo");
+                Assert.That(SeLeSuma(pantalla), Does.Contain("250,00"));
+                Assert.That(PedidoVisible(Control<ComboBox>(pantalla, "cboPagaCon")), Is.False, "si no paga nada no hay método que elegir");
             }
         }
 
         [Test]
-        public void SoloLaColumnaAFiarSeEdita()
+        public void LaListaEsSoloParaVer()
         {
             using (var pantalla = new FIADO(100m, 100m, Carrito((1, "Gaseosa", 100m, 1)), 11, "FIADO", 0))
             {
                 var grilla = Control<DataGridView>(pantalla, "dgvSeLleva");
-                var editables = grilla.Columns.Cast<DataGridViewColumn>().Where(c => !c.ReadOnly).Select(c => c.Name).ToList();
 
-                Assert.That(editables, Is.EqualTo(new[] { "colAFiar" }));
+                Assert.That(grilla.ReadOnly, Is.True);
+                Assert.That(grilla.Columns.Cast<DataGridViewColumn>().All(c => c.ReadOnly), Is.True);
+                Assert.That(grilla.Columns.Contains("colAFiar"), Is.False, "ya no se reparte por unidades");
             }
         }
 
+        // El caso del pedido: tiene que pagar 2.400, entrega 1.000 -> se le suman 1.400 a la deuda.
         [Test]
-        public void PagaLaGaseosaYFiaLasPapas_ElMontoAFiarEsSoloLoDeLasPapas()
+        public void PagaMil_SeLeSumaLoQueFalta()
+        {
+            using (var pantalla = new FIADO(2400m, 2400m, Carrito((1, "lalala", 800m, 3)), 11, "FIADO", 0))
+            {
+                Paga(pantalla, "1000");
+
+                Assert.That(SeLeSuma(pantalla), Does.Contain("1.400,00"));
+                Assert.That(Aviso(pantalla), Is.Empty);
+                Assert.That(PedidoVisible(Control<ComboBox>(pantalla, "cboPagaCon")), Is.True, "ahora hay que elegir con qué paga");
+
+                Paga(pantalla, "");   // se arrepiente: fía todo
+                Assert.That(SeLeSuma(pantalla), Does.Contain("2.400,00"));
+                Assert.That(PedidoVisible(Control<ComboBox>(pantalla, "cboPagaCon")), Is.False);
+            }
+        }
+
+        [TestCase("1000,50", "1.399,50")]
+        [TestCase("1000.50", "1.399,50")]
+        [TestCase("0", "2.400,00")]
+        [TestCase("2399,99", "0,01")]
+        public void ElImporteSeLeeConComaOPunto(string paga, string seLeSuma)
+        {
+            using (var pantalla = new FIADO(2400m, 2400m, Carrito((1, "lalala", 800m, 3)), 11, "FIADO", 0))
+            {
+                Paga(pantalla, paga);
+
+                Assert.That(SeLeSuma(pantalla), Does.Contain(seLeSuma));
+                Assert.That(Aviso(pantalla), Is.Empty);
+            }
+        }
+
+        // Con recargo el total ya lo trae: compra de 250 con 10 % = 275; paga 100 -> se le suman 175.
+        [Test]
+        public void ConRecargo_SeRestaDelTotalConRecargo()
         {
             var carrito = Carrito((1, "Gaseosa", 100m, 1), (2, "Papas", 50m, 3));
-            using (var pantalla = new FIADO(250m, 250m, carrito, 11, "FIADO", 0))
+            using (var pantalla = new FIADO(275m, 250m, carrito, 11, "FIADO", 0))
             {
-                Escribir(pantalla, 0, "0");   // la gaseosa la paga
+                Paga(pantalla, "100");
 
-                Assert.That(Monto(pantalla), Is.EqualTo(150m.ToString("0.00")));
-                Assert.That(Control<Label>(pantalla, "lblPagaAhora").Text, Does.Contain("100,00"));
-                Assert.That(Control<DataGridView>(pantalla, "dgvSeLleva").Rows[0].Cells["colFiado"].Value, Is.EqualTo(0m));
-                Assert.That(PedidoVisible(Control<ComboBox>(pantalla, "cboPagaCon")), Is.True, "ahora hay que elegir con qué paga la gaseosa");
+                Assert.That(Control<Label>(pantalla, "lblTotalCompra").Text, Does.Contain("275,00"));
+                Assert.That(SeLeSuma(pantalla), Does.Contain("175,00"));
+            }
+        }
 
-                Escribir(pantalla, 0, "1");   // se arrepiente: la fía también
+        [TestCase("2400")]
+        [TestCase("3000")]
+        [TestCase("abc")]
+        [TestCase("-5")]
+        [TestCase("10,005")]
+        public void UnImporteQueNoSirve_AvisaYNoCalcula(string paga)
+        {
+            using (var pantalla = new FIADO(2400m, 2400m, Carrito((1, "lalala", 800m, 3)), 11, "FIADO", 0))
+            {
+                Paga(pantalla, paga);
+
+                Assert.That(SeLeSuma(pantalla), Does.Contain("----"));
+                Assert.That(Aviso(pantalla), Is.Not.Empty);
                 Assert.That(PedidoVisible(Control<ComboBox>(pantalla, "cboPagaCon")), Is.False);
             }
         }
 
         [Test]
-        public void ConRecargo_ElMontoFiadoLlevaElMismoPorcentajeQueLaCompra()
+        public void PagaTodo_ExplicaQueNoHayNadaParaFiar()
         {
-            // Subtotal 250, con 10% de recargo = 275. Fiar solo las papas (150 sin recargo) = 165.
-            var carrito = Carrito((1, "Gaseosa", 100m, 1), (2, "Papas", 50m, 3));
-            using (var pantalla = new FIADO(275m, 250m, carrito, 11, "FIADO", 0))
+            using (var pantalla = new FIADO(2400m, 2400m, Carrito((1, "lalala", 800m, 3)), 11, "FIADO", 0))
             {
-                Escribir(pantalla, 0, "0");
+                Paga(pantalla, "2400");
 
-                Assert.That(Monto(pantalla), Is.EqualTo(165m.ToString("0.00")));
-            }
-        }
-
-        [Test]
-        public void FiarMasDeLoQueSeLleva_SeCorrigeAlMaximo()
-        {
-            using (var pantalla = new FIADO(300m, 300m, Carrito((2, "Papas", 100m, 3)), 11, "FIADO", 0))
-            {
-                Escribir(pantalla, 0, "1");
-                Escribir(pantalla, 0, "9");
-
-                Assert.That(Control<DataGridView>(pantalla, "dgvSeLleva").Rows[0].Cells["colAFiar"].Value, Is.EqualTo(3));
-                Assert.That(Monto(pantalla), Is.EqualTo(300m.ToString("0.00")));
-                Assert.That(Control<Label>(pantalla, "lblAviso").Text, Is.Not.Empty);
-            }
-        }
-
-        [TestCase("abc")]
-        [TestCase("-1")]
-        [TestCase("")]
-        [TestCase("1,5")]
-        public void UnValorInvalido_DejaLaCantidadAnterior(string texto)
-        {
-            using (var pantalla = new FIADO(300m, 300m, Carrito((2, "Papas", 100m, 3)), 11, "FIADO", 0))
-            {
-                Escribir(pantalla, 0, "2");
-                Escribir(pantalla, 0, texto);
-
-                Assert.That(Control<DataGridView>(pantalla, "dgvSeLleva").Rows[0].Cells["colAFiar"].Value, Is.EqualTo(2));
-                Assert.That(Monto(pantalla), Is.EqualTo(200m.ToString("0.00")));
-                Assert.That(Control<Label>(pantalla, "lblAviso").Text, Is.Not.Empty);
+                Assert.That(Aviso(pantalla), Does.Contain("no hay nada para fiar"));
             }
         }
 
@@ -150,7 +158,7 @@ namespace POS.Pruebas.Unitarias
             using (var pantalla = new FIADO(100m, 100m, new List<Articulos>(), 11, "FIADO", 0))
             {
                 Assert.That(Control<DataGridView>(pantalla, "dgvSeLleva").Rows.Count, Is.EqualTo(0));
-                Assert.That(Monto(pantalla), Is.EqualTo(100m.ToString("0.00")));
+                Assert.That(SeLeSuma(pantalla), Does.Contain("100,00"));
             }
         }
     }

@@ -605,7 +605,7 @@ namespace TPFinalNivel2_RuizDiaz
                 if (IsDisposed)
                     return;
 
-                decimal digital = informe.DesgloseMetodos.Sum(m => m.Total);
+                decimal digital = informe.TotalMediosDigitales;
 
                 _lblRecaudado.Text = informe.TotalGeneralRecaudado.ToString("C");
                 // Todos los medios de pago, ya con gastos varios y pagos a proveedores descontados (se muestran los importes).

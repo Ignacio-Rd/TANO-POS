@@ -66,6 +66,16 @@ namespace Negocio_
         public decimal Total { get; set; }
     }
 
+    // Lo que el cliente entrega en el momento al fiar (ej.: se lleva $ 2.400, paga $ 1.000 y fía el resto).
+    // Toda la compra queda fiada y esto se registra como un cobro de su deuda (PAGOS_DEUDORES), en la misma transacción:
+    // la deuda sube solo por la diferencia y la plata entra a la caja como cobro de deudores, con este método.
+    public class PagoACuenta
+    {
+        public int IdMetodo { get; set; }
+        public string NombreMetodo { get; set; }
+        public decimal Monto { get; set; }
+    }
+
     // Un producto del carrito para el que no alcanza el stock registrado (se usa para avisar ANTES de cobrar).
     public class StockFaltante
     {
@@ -81,6 +91,10 @@ namespace Negocio_
         public int IdAuditoria { get; set; }
         public int IdVenta { get; set; }
         public int UnidadesRepuestas { get; set; }
+
+        // Lo que el cliente entregó al fiar esta venta ("PAGA AHORA") y se anuló junto con ella: hay que devolvérselo.
+        public decimal EntregadoAlFiarAnulado { get; set; }
+        public string MediosEntregadoAlFiar { get; set; }
     }
 
     // Operaciones de venta que tocan VARIAS tablas: se ejecutan dentro de UNA transacción de SQL Server.
@@ -88,6 +102,11 @@ namespace Negocio_
     public partial class VentaNegocio
     {
         private const int LargoMinimoMotivo = 3;
+
+        // En VENTAS_ELIMINADAS_PAGOS, las filas desde este Orden no son partes de la venta: son lo que el cliente entregó al
+        // fiarla ("PAGA AHORA"), que se anuló con ella. Así no hace falta otra tabla (la app no puede crear tablas).
+        public const int OrdenEntregadoAlFiar = 100;
+        public const string PrefijoEntregadoAlFiar = "Entregado al fiar: ";
         private const int LargoMinimoResponsable = 2;
 
         // Un nombre real de quien elimina: al menos 2 caracteres y alguna letra (no valen "..", "12" ni solo espacios).
@@ -178,9 +197,12 @@ namespace Negocio_
         // - 'pagoInmediato': lo que NO se fía se guarda como una venta aparte, con el método con que el cliente paga ahora
         //   (así esa plata entra a la caja y a los informes). Es obligatorio si quedan unidades sin fiar y no se admite si no las hay.
         //   Las dos ventas se guardan en la misma transacción: o quedan las dos o ninguna.
+        // - 'pagoACuenta' (solo en un fiado, y no junto con un fiado parcial): lo que el cliente entrega en el momento.
+        //   Se fía toda la compra y se registra el pago a cuenta en la misma transacción; tiene que ser menor que el total.
         public ResultadoVenta RegistrarVentaCompleta(List<Articulos> carrito, int idMetodo, string nombreMetodo,
                                                      decimal subtotalSinRecargo, decimal totalConRecargo, int? idCliente = null,
-                                                     IDictionary<int, int> cantidadesAFiar = null, PagoInmediato pagoInmediato = null)
+                                                     IDictionary<int, int> cantidadesAFiar = null, PagoInmediato pagoInmediato = null,
+                                                     PagoACuenta pagoACuenta = null)
         {
             if (carrito == null)
                 throw new ArgumentNullException(nameof(carrito));
@@ -251,6 +273,21 @@ namespace Negocio_
                 if (pagoInmediato.Total < 0)
                     throw new ArgumentException("El importe que se paga en el momento no puede ser negativo.", nameof(pagoInmediato));
             }
+            if (pagoACuenta != null)
+            {
+                if (!esFiado)
+                    throw new ArgumentException("Solo al fiar se registra un pago a cuenta; no se guardó nada.", nameof(pagoACuenta));
+                if (cantidadesAFiar != null || pagoInmediato != null)
+                    throw new ArgumentException("El pago a cuenta no se combina con fiar solo algunas unidades; no se guardó nada.", nameof(pagoACuenta));
+                if (pagoACuenta.IdMetodo == IdsMetodoPago.Fiado)
+                    throw new ArgumentException("Lo que se paga en el momento no puede ser con el método FIADO.", nameof(pagoACuenta));
+                if (pagoACuenta.Monto <= 0)
+                    throw new ArgumentException("Lo que paga en el momento tiene que ser mayor a 0.", nameof(pagoACuenta));
+                if (pagoACuenta.Monto != Math.Round(pagoACuenta.Monto, 2))
+                    throw new ArgumentException("Lo que paga en el momento admite hasta 2 decimales.", nameof(pagoACuenta));
+                if (pagoACuenta.Monto >= totalConRecargo)
+                    throw new ArgumentException("Si paga toda la compra no hay nada para fiar: cobrala como una venta común; no se guardó nada.", nameof(pagoACuenta));
+            }
 
             var resultado = new ResultadoVenta();
             DateTime fecha = DateTime.Now;
@@ -271,6 +308,9 @@ namespace Negocio_
                         pagada = GuardarVentaEnTransaccion(conexion, transaccion, unidadesPagadas,
                             (conn, tx, subtotalLineas) => PlanDeUnSoloMedio(conn, tx, pagoInmediato.IdMetodo, pagoInmediato.SubtotalSinRecargo, pagoInmediato.Total),
                             null, false, fecha, resultado);
+
+                    if (pagoACuenta != null)
+                        GuardarPagoACuentaEnTransaccion(conexion, transaccion, idCliente.Value, pagoACuenta, fecha);
 
                     transaccion.Commit();
 
@@ -303,6 +343,28 @@ namespace Negocio_
                 RegistroErrores.Registrar(advertencia, "Descuento de stock");
 
             return resultado;
+        }
+
+        // El pago a cuenta que acompaña a un fiado: un cobro más de la deuda del cliente (igual que los de la pantalla de
+        // deudores). Si el método no existe no se inserta nada y la excepción deshace también la venta fiada.
+        private static void GuardarPagoACuentaEnTransaccion(SqlConnection conexion, SqlTransaction transaccion, int idCliente,
+                                                            PagoACuenta pago, DateTime fecha)
+        {
+            using (var cmd = new SqlCommand(@"
+                INSERT INTO PAGOS_DEUDORES (IdCliente, Fecha, Monto, IdMetodoPago)
+                SELECT @idCliente, @fecha, @monto, @idMetodo
+                WHERE EXISTS (SELECT 1 FROM metodos_de_pago WHERE id_metodo = @idMetodo)", conexion, transaccion))
+            {
+                cmd.Parameters.AddWithValue("@idCliente", idCliente);
+                cmd.Parameters.AddWithValue("@fecha", fecha);
+                cmd.Parameters.Add("@monto", System.Data.SqlDbType.Decimal).Value = pago.Monto;
+                cmd.Parameters["@monto"].Precision = 18;
+                cmd.Parameters["@monto"].Scale = 2;
+                cmd.Parameters.AddWithValue("@idMetodo", pago.IdMetodo);
+
+                if (cmd.ExecuteNonQuery() != 1)
+                    throw new InvalidOperationException("El método con que paga no existe (id " + pago.IdMetodo + "); no se guardó nada.");
+            }
         }
 
         // Cobra una venta repartida entre uno o varios medios de pago (pago mixto). Cada parte se expresa como porción del
@@ -771,6 +833,44 @@ namespace Negocio_
                             new SqlParameter("@total", parte.Total));
                     }
 
+                    // 3c) Lo entregado al fiar ("PAGA AHORA"): el cobro del mismo cliente con la misma fecha que esta venta fiada.
+                    //     Era parte de esta compra, así que se anula con ella (si quedara, figuraría como un pago de deuda y le
+                    //     bajaría la deuda al cliente por una compra que ya no existe). Queda en la constancia, como un pago más.
+                    if (idCliente != DBNull.Value && string.Equals(metodoPago as string, "FIADO", StringComparison.OrdinalIgnoreCase))
+                    {
+                        var entregados = new List<Tuple<int, decimal, object, string>>();
+                        using (var cmd = Comando(conexion, transaccion,
+                            "SELECT P.Id, P.Monto, P.IdMetodoPago, M.metodo_pago " +
+                            "FROM PAGOS_DEUDORES P WITH (UPDLOCK, HOLDLOCK) LEFT JOIN metodos_de_pago M ON M.id_metodo = P.IdMetodoPago " +
+                            "WHERE P.IdCliente = @cliente AND P.Fecha = @fecha ORDER BY P.Id",
+                            new SqlParameter("@cliente", idCliente),
+                            new SqlParameter("@fecha", fechaVenta)))
+                        using (var lector = cmd.ExecuteReader())
+                        {
+                            while (lector.Read())
+                                entregados.Add(Tuple.Create(Convert.ToInt32(lector["Id"]), Convert.ToDecimal(lector["Monto"]),
+                                                            lector["IdMetodoPago"], lector["metodo_pago"] as string ?? "(sin método)"));
+                        }
+
+                        int orden = OrdenEntregadoAlFiar;
+                        foreach (var entregado in entregados)
+                        {
+                            string nombre = PrefijoEntregadoAlFiar + entregado.Item4;
+                            Ejecutar(conexion, transaccion,
+                                "INSERT INTO VENTAS_ELIMINADAS_PAGOS (IdAuditoria, Orden, IdMetodo, MetodoPago, MontoBase, Porcentaje, Recargo, Total) " +
+                                "VALUES (@auditoria, @orden, @idMetodo, @metodo, NULL, NULL, NULL, @total)",
+                                new SqlParameter("@auditoria", resultado.IdAuditoria),
+                                new SqlParameter("@orden", orden++),
+                                new SqlParameter("@idMetodo", entregado.Item3),
+                                new SqlParameter("@metodo", nombre.Length > 100 ? nombre.Substring(0, 100) : nombre),
+                                new SqlParameter("@total", entregado.Item2));
+                            Ejecutar(conexion, transaccion, "DELETE FROM PAGOS_DEUDORES WHERE Id = @id", new SqlParameter("@id", entregado.Item1));
+                            resultado.EntregadoAlFiarAnulado += entregado.Item2;
+                        }
+                        if (entregados.Count > 0)
+                            resultado.MediosEntregadoAlFiar = string.Join(" + ", entregados.Select(x => x.Item4).Distinct());
+                    }
+
                     // 4) Constancia: líneas, y devolución del stock
                     foreach (LineaAEliminar linea in lineas)
                     {
@@ -839,6 +939,7 @@ namespace Negocio_
                 datos.SetearConsulta(
                     "SELECT TOP (@maximo) E.FechaEliminacion, E.Responsable, E.Usuario, E.Equipo, E.IdVenta, E.FechaVenta, E.Total, E.MetodoPago, E.Motivo, " +
                     "  ISNULL((SELECT SUM(D.Cantidad) FROM VENTAS_ELIMINADAS_DETALLE D WHERE D.IdAuditoria = E.IdAuditoria AND D.StockRepuesto = 1), 0) AS UnidadesRepuestas, " +
+                    "  ISNULL((SELECT SUM(EP.Total) FROM VENTAS_ELIMINADAS_PAGOS EP WHERE EP.IdAuditoria = E.IdAuditoria AND EP.Orden >= " + OrdenEntregadoAlFiar + "), 0) AS EntregadoAlFiar, " +
                     "  STUFF((SELECT ', ' + CAST(D2.Cantidad AS varchar(10)) + ' x ' + D2.Producto " +
                     "         FROM VENTAS_ELIMINADAS_DETALLE D2 WHERE D2.IdAuditoria = E.IdAuditoria " +
                     "         FOR XML PATH(''), TYPE).value('.', 'nvarchar(max)'), 1, 2, '') AS Productos " +

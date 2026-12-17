@@ -12,6 +12,9 @@ namespace Dominio
         public decimal EfectivoVentas { get; set; }     // Ventas cash del día
         public decimal CobroDeudores { get; set; }      // Lo que pagaron de deudas viejas
         public decimal VentasFiadasNuevas { get; set; } // Lo que se llevaron sin pagar hoy
+        // Lo que entregaron en el momento de fiar ("PAGA AHORA"). No es deuda vieja ni quedó fiado: ya está sumado
+        // al efectivo y a cada medio de pago. Compras fiadas = VentasFiadasNuevas + EntregadoAlFiar.
+        public decimal EntregadoAlFiar { get; set; }
         public decimal SaldoHistorico { get; set; }     // El total que me debe todo el mundo
         public decimal PagosAProveedores { get; set; } // Lo que salió de la caja
         public int VentasConPagoMixto { get; set; }     // Ventas pagadas con más de un medio (cada parte ya está en su medio)
@@ -31,6 +34,9 @@ namespace Dominio
         // en TotalGeneralRecaudado, y se muestra aparte para que el número se pueda verificar.
         public decimal TotalGastosVarios => GastosVariosEfectivo + DesgloseMetodos.Sum(m => m.GastosVarios);
         public decimal TotalPagosProveedores => PagosAProveedores + DesgloseMetodos.Sum(m => m.PagosProveedores);
+
+        // Neto de todos los medios que no son efectivo (Mercado Pago, transferencias, tarjetas…), ya con sus salidas descontadas.
+        public decimal TotalMediosDigitales => DesgloseMetodos.Sum(m => m.Total);
 
         // En la clase InformeCaja
         public decimal TotalGeneralRecaudado
