@@ -93,7 +93,8 @@ namespace TPFinalNivel2_RuizDiaz
             _btnUltimoCambio.Location = new Point(label1.Left, Math.Max(8, _txtFiltroCodigo.Top - fila));
         }
 
-        // Botón que aparece al lado del filtro cuando la grilla muestra solo lo que se acaba de modificar.
+        // Botón que aparece al lado del filtro cuando la grilla no muestra la lista completa:
+        // solo lo que se acaba de modificar, o el resultado de BUSCAR por marca o rubro.
         private void CrearBotonVerTodos()
         {
             _btnVerTodos = new Button
@@ -408,22 +409,26 @@ namespace TPFinalNivel2_RuizDiaz
 
         private void BtnBuscarMarca_Click(object sender, EventArgs e)
         {
-            ArticuloNegocio negocio = new ArticuloNegocio();
-            List<Articulos> list = new List<Articulos>();
-            string marca = cbxBuscarMarca.Text;
-
-            dgvArticulos.DataSource = negocio.buscarmarca(marca);
-       }
+            MostrarBusqueda(new ArticuloNegocio().buscarmarca(cbxBuscarMarca.Text));
+        }
 
         private void BtnBuscarRubro_Click(object sender, EventArgs e)
         {
-            ArticuloNegocio negocio = new ArticuloNegocio();
-            List<Articulos> list = new List<Articulos>();
-            string rubro = cbxBuscarRubro.Text;
+            MostrarBusqueda(new ArticuloNegocio().buscarrubro(cbxBuscarRubro.Text));
+        }
 
-            dgvArticulos.DataSource = negocio.buscarrubro(rubro);
+        // Resultado de BUSCAR por marca o rubro. Aparece "VER TODOS" para volver a la lista completa
+        // (antes no había forma de volver sin cerrar la pantalla).
+        // Los filtros de código y nombre se vacían: no se aplican a la búsqueda y quedaban escritos engañando.
+        private void MostrarBusqueda(List<Articulos> encontrados)
+        {
+            _txtFiltroCodigo.Clear();     // dispara AplicarFiltros, que oculta "VER TODOS": por eso se muestra al final
+            txtFiltro.Clear();
 
-
+            dgvArticulos.DataSource = encontrados;
+            ocultarColumnas();
+            dgvArticulos.ClearSelection();
+            _btnVerTodos.Visible = true;
         }
 
         private void BtnAumentarProducto_Click(object sender, EventArgs e)
