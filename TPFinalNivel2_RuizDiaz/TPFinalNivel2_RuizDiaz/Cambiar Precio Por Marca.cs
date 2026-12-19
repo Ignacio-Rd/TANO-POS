@@ -23,11 +23,16 @@ namespace TPFinalNivel2_RuizDiaz
         //variable global
         int cantidadagregar;
 
+        // true si se abrió desde el ingreso de mercadería; si no, la pantalla queda abierta después de aplicar.
+        private bool _cerrarAlAplicar;
+        private bool _seAplicaronCambios;
+
         // Constructor por defecto (Marca)
         public Cambiar_Precio_Por_Marca()
         {
             InitializeComponent();
             Diseno.Estilizador.Aplicar(this);
+            ArmarVistaPrevia();
             modoActual = ModoAumento.Marca;
             this.Text = "Actualizar por Marca";
         }
@@ -36,7 +41,10 @@ namespace TPFinalNivel2_RuizDiaz
         {
             InitializeComponent();
             Diseno.Estilizador.Aplicar(this);
+            ArmarVistaPrevia();
             this.modoActual = modo;
+            // Desde el ingreso de mercadería: al aplicar se cierra con OK, porque esa pantalla agrega el ítem a la compra.
+            _cerrarAlAplicar = true;
 
             // 1. PRIMERO asignamos los valores a las variables globales
             this.cantidadagregar = cantidad;
@@ -62,12 +70,17 @@ namespace TPFinalNivel2_RuizDiaz
         {
             InitializeComponent();
             Diseno.Estilizador.Aplicar(this);
+            ArmarVistaPrevia();
             this.modoActual = modo;
 
             if (modoActual == ModoAumento.Categoria)
             {
                 this.Text = "Actualizar por Categoría";
                 label1.Text = "Rubro";
+            }
+            else if (modoActual == ModoAumento.Marca)
+            {
+                this.Text = "Actualizar por Marca";   // antes quedaba el título del diseñador ("...por categoría")
             }
             else if (modoActual == ModoAumento.Producto)
             {
@@ -128,6 +141,8 @@ namespace TPFinalNivel2_RuizDiaz
 
                 if (modoActual != ModoAumento.Producto)
                     CrearExcepciones();
+
+                ConectarVistaPrevia();
             }
             catch (Exception ex)
             {
@@ -146,76 +161,127 @@ namespace TPFinalNivel2_RuizDiaz
                 // Se lee igual que se validó (con coma o punto); CampoValido ya garantizó que es un número.
                 LectorNumerico.TryDecimal(TxtPorcentajeyocifra.Text, out decimal valor);
 
-                // La confirmación dice qué se va a hacer, para que no se aplique a ciegas.
-                string aQuien = modoActual == ModoAumento.Producto
-                    ? "al producto con código " + txtCodigoBarras.Text.Trim()
-                    : "a: " + CbxMarca.Text;
-                string detalle = cbxselect.Text + "\r\nValor: " + TxtPorcentajeyocifra.Text.Trim() + "\r\nAplica " + aQuien +
-                                 "\r\n\r\nSe puede deshacer desde \"Último cambio de precios\".\r\n\r\n¿Aplicar los cambios?";
-                if (MessageBox.Show(detalle, "Confirmar cambio de precios", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                                    MessageBoxDefaultButton.Button2) == DialogResult.No) return;
+                // El mismo alcance que usa la lista "Productos a modificar": lo que se ve es lo que se cambia.
+                AlcanceAjuste alcance = ArmarAlcance(out string faltante);
+                if (alcance == null)
+                {
+                    MessageBox.Show(faltante);
+                    return;
+                }
 
                 var ajustes = new AjustePreciosNegocio();
-                var alcance = new AlcanceAjuste();
-
-                if (modoActual == ModoAumento.Categoria)
-                {
-                    var seleccionado = (categoria)CbxMarca.SelectedItem;
-                    alcance.Tipo = "RUBRO";
-                    alcance.IdSeleccion = seleccionado.Id;
-                    alcance.Descripcion = seleccionado.Id == 0 ? "Todos los rubros" : "Rubro: " + seleccionado.Descripcion;
-                    var marcaEx = _cbxMarcaExcluida.SelectedItem as Marca;
-                    if (marcaEx != null && marcaEx.Id != 0)
-                    {
-                        alcance.IdMarcaExcluida = marcaEx.Id;
-                        alcance.MarcaExcluidaNombre = marcaEx.Descripcion;
-                    }
-                }
-                else if (modoActual == ModoAumento.Marca)
-                {
-                    var seleccionado = (Marca)CbxMarca.SelectedItem;
-                    alcance.Tipo = "MARCA";
-                    alcance.IdSeleccion = seleccionado.Id;
-                    alcance.Descripcion = "Marca: " + seleccionado.Descripcion;
-                }
-                else // Producto
-                {
-                    string codigo = txtCodigoBarras.Text.Trim();
-                    if (codigo.Length == 0)
-                    {
-                        MessageBox.Show("Ingrese un código de barras.");
-                        return;
-                    }
-                    alcance.Tipo = "CODIGO";
-                    alcance.Codigo = codigo;
-                    alcance.Descripcion = "Producto: " + (string.IsNullOrEmpty(lblProducto.Text) ? codigo : lblProducto.Text);
-                }
-
-                if (modoActual != ModoAumento.Producto && _txtCodigosExcluidos != null)
-                {
-                    alcance.CodigosExcluidos = _txtCodigosExcluidos.Text
-                        .Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries)
-                        .Select(c => c.Trim()).Distinct().ToList();
-                }
-
-                int idAjuste = ajustes.Aplicar(alcance, valor, tipo);
-                if (idAjuste == 0)
+                int cantidad = ajustes.VistaPrevia(alcance).Count;
+                if (cantidad == 0)
                 {
                     MessageBox.Show("No hay artículos para modificar con esos filtros. No se cambió nada.");
                     return;
                 }
 
+                // La confirmación dice qué se va a hacer, para que no se aplique a ciegas.
+                string aQuien = modoActual == ModoAumento.Producto
+                    ? "al producto con código " + txtCodigoBarras.Text.Trim()
+                    : "a: " + CbxMarca.Text;
+                string detalle = cbxselect.Text + "\r\nValor: " + TxtPorcentajeyocifra.Text.Trim() + "\r\nAplica " + aQuien +
+                                 "\r\nArtículos que se modifican: " + cantidad +
+                                 "\r\n\r\nSe puede deshacer desde \"Último cambio de precios\".\r\n\r\n¿Aplicar los cambios?";
+                if (MessageBox.Show(detalle, "Confirmar cambio de precios", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                                    MessageBoxDefaultButton.Button2) == DialogResult.No) return;
+
+                int idAjuste = ajustes.Aplicar(alcance, valor, tipo);
+                if (idAjuste == 0)
+                {
+                    MessageBox.Show("No hay artículos para modificar con esos filtros. No se cambió nada.");
+                    CargarVistaPrevia();
+                    return;
+                }
+
                 ResumenAjuste resumen = ajustes.UltimoAjuste();
-                this.DialogResult = DialogResult.OK;
+                if (_cerrarAlAplicar)
+                {
+                    this.DialogResult = DialogResult.OK;
+                    using (var informe = new Auditoria.InformeCambioPreciosForm(resumen))
+                        informe.ShowDialog(this);
+                    this.Close();
+                    return;
+                }
+
+                // Desde la pantalla de artículos queda abierta: la lista muestra los precios ya actualizados.
+                // El valor se borra para que un segundo clic no repita el aumento sin querer.
+                _seAplicaronCambios = true;
                 using (var informe = new Auditoria.InformeCambioPreciosForm(resumen))
                     informe.ShowDialog(this);
-                this.Close();
-                return;
+                TxtPorcentajeyocifra.Clear();
+                CargarVistaPrevia();
+                TxtPorcentajeyocifra.Focus();
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Error: " + ex.Message);
             }
+        }
+
+        // Al cerrar, avisa que hubo cambios (como antes, cuando se cerraba sola al aplicar).
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            base.OnFormClosing(e);
+            if (!e.Cancel && _seAplicaronCambios)
+                this.DialogResult = DialogResult.OK;
+        }
+
+        // Qué artículos toca el cambio según la pantalla: lo usan "Aplicar cambios" y la lista de la derecha.
+        // Devuelve null (y qué falta) si todavía no se eligió un rubro/marca o no se escribió un código.
+        private AlcanceAjuste ArmarAlcance(out string faltante)
+        {
+            faltante = null;
+            var alcance = new AlcanceAjuste();
+
+            if (modoActual == ModoAumento.Categoria)
+            {
+                var seleccionado = CbxMarca.SelectedItem as categoria;
+                if (seleccionado == null)
+                {
+                    faltante = "Elegí un rubro de la lista.";
+                    return null;
+                }
+                alcance.Tipo = "RUBRO";
+                alcance.IdSeleccion = seleccionado.Id;
+                alcance.Descripcion = seleccionado.Id == 0 ? "Todos los rubros" : "Rubro: " + seleccionado.Descripcion;
+                var marcaEx = _cbxMarcaExcluida != null ? _cbxMarcaExcluida.SelectedItem as Marca : null;
+                if (marcaEx != null && marcaEx.Id != 0)
+                {
+                    alcance.IdMarcaExcluida = marcaEx.Id;
+                    alcance.MarcaExcluidaNombre = marcaEx.Descripcion;
+                }
+            }
+            else if (modoActual == ModoAumento.Marca)
+            {
+                var seleccionado = CbxMarca.SelectedItem as Marca;
+                if (seleccionado == null)
+                {
+                    faltante = "Elegí una marca de la lista.";
+                    return null;
+                }
+                alcance.Tipo = "MARCA";
+                alcance.IdSeleccion = seleccionado.Id;
+                alcance.Descripcion = "Marca: " + seleccionado.Descripcion;
+            }
+            else // Producto
+            {
+                string codigo = txtCodigoBarras.Text.Trim();
+                if (codigo.Length == 0)
+                {
+                    faltante = "Escribí o escaneá el código del producto.";
+                    return null;
+                }
+                alcance.Tipo = "CODIGO";
+                alcance.Codigo = codigo;
+                alcance.Descripcion = "Producto: " + (string.IsNullOrEmpty(lblProducto.Text) ? codigo : lblProducto.Text);
+            }
+
+            if (modoActual != ModoAumento.Producto && _txtCodigosExcluidos != null)
+                alcance.CodigosExcluidos = AlcanceAjuste.ParsearCodigos(_txtCodigosExcluidos.Text);
+
+            return alcance;
         }
 
         // Controles de excepción (se arman por código para no tocar el diseñador).
@@ -224,20 +290,23 @@ namespace TPFinalNivel2_RuizDiaz
 
         private void CrearExcepciones()
         {
-            const int y = 572;
+            // Debajo del valor, en la columna izquierda (la derecha es de la lista "Productos a modificar").
+            int y = YExcepciones;
+            int ancho = AnchoIzquierda - (XEntradaExcepciones - Margen);
             if (modoActual == ModoAumento.Categoria)
             {
-                var lblMarca = new Label { Text = "EXCEPTO LA MARCA:", AutoSize = true, Location = new Point(80, y + 4) };
-                _cbxMarcaExcluida = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(235, y), Width = 200, ValueMember = "Id", DisplayMember = "Descripcion" };
+                var lblMarca = new Label { Text = "EXCEPTO LA MARCA:", AutoSize = true, Location = new Point(Margen, y + 4) };
+                _cbxMarcaExcluida = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Location = new Point(XEntradaExcepciones, y), Width = ancho, ValueMember = "Id", DisplayMember = "Descripcion" };
                 var marcas = new MarcasNegocio().listarmarca();
                 marcas.Insert(0, new Marca { Id = 0, Descripcion = "(ninguna)" });
                 _cbxMarcaExcluida.DataSource = marcas;
                 Controls.Add(lblMarca);
                 Controls.Add(_cbxMarcaExcluida);
+                y += 34;
             }
 
-            var lblCod = new Label { Text = "EXCEPTO CÓDIGOS (separados por coma):", AutoSize = true, Location = new Point(80, y + 38) };
-            _txtCodigosExcluidos = new TextBox { Location = new Point(400, y + 34), Width = 300 };
+            var lblCod = new Label { Text = "EXCEPTO CÓDIGOS (separados por coma):", AutoSize = true, Location = new Point(Margen, y + 4) };
+            _txtCodigosExcluidos = new TextBox { Location = new Point(XEntradaExcepciones, y), Width = ancho };
             Controls.Add(lblCod);
             Controls.Add(_txtCodigosExcluidos);
         }
@@ -328,6 +397,9 @@ namespace TPFinalNivel2_RuizDiaz
                 {
                     MessageBox.Show("Error: " + ex.Message);
                 }
+
+                // Enter (o el escáner, que manda Enter al final) actualiza la lista sin esperar.
+                CargarVistaPrevia();
             }
             }
 

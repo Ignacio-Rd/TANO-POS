@@ -18,6 +18,33 @@ namespace Negocio_
         public int IdMarcaExcluida { get; set; }    // 0 = ninguna
         public string MarcaExcluidaNombre { get; set; }
         public List<string> CodigosExcluidos { get; set; } = new List<string>();
+
+        private static readonly char[] SeparadoresDeCodigos = { ',', ';', ' ', '\t', '\r', '\n' };
+
+        // Lo que se escribe en "EXCEPTO CÓDIGOS": separa por coma (también punto y coma o espacio),
+        // descarta vacíos (",,", coma al final) y repetidos. Sin texto devuelve una lista vacía.
+        public static List<string> ParsearCodigos(string texto)
+        {
+            if (string.IsNullOrWhiteSpace(texto))
+                return new List<string>();
+
+            return texto.Split(SeparadoresDeCodigos, StringSplitOptions.RemoveEmptyEntries)
+                        .Select(c => c.Trim())
+                        .Where(c => c.Length > 0)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToList();
+        }
+    }
+
+    // Un artículo tal como está hoy, para la lista "Productos a modificar" de la pantalla de cambio de precios.
+    public class FilaVistaPrevia
+    {
+        public int Id { get; set; }
+        public string Codigo { get; set; }
+        public string Nombre { get; set; }
+        public int Stock { get; set; }
+        public decimal PrecioCosto { get; set; }
+        public decimal? Precio { get; set; }        // la columna admite NULL
     }
 
     public class ResumenAjuste
@@ -67,35 +94,18 @@ namespace Negocio_
                             idAjuste = (int)cmd.ExecuteScalar();
                         }
 
-                        var where = new List<string>();
-                        var cmdUpd = new SqlCommand { Connection = cn, Transaction = tx };
-
-                        switch (alcance.Tipo)
+                        int tocados;
+                        using (var cmdUpd = new SqlCommand { Connection = cn, Transaction = tx })
                         {
-                            case "MARCA": where.Add("IdMarca = @idSel"); cmdUpd.Parameters.AddWithValue("@idSel", alcance.IdSeleccion); break;
-                            case "RUBRO": if (alcance.IdSeleccion != 0) { where.Add("IdCategoria = @idSel"); cmdUpd.Parameters.AddWithValue("@idSel", alcance.IdSeleccion); } break;
-                            case "CODIGO": where.Add("Codigo = @codigo"); cmdUpd.Parameters.AddWithValue("@codigo", alcance.Codigo); break;
-                            default: throw new ArgumentException("Alcance desconocido: " + alcance.Tipo);
+                            cmdUpd.CommandText = update +
+                                " OUTPUT @idAjuste, inserted.Id, inserted.Codigo, inserted.Nombre, " +
+                                "ISNULL(deleted.PrecioCosto,0), ISNULL(inserted.PrecioCosto,0), ISNULL(deleted.Precio,0), ISNULL(inserted.Precio,0) " +
+                                "INTO AJUSTES_PRECIOS_DETALLE (IdAjuste, IdArticulo, Codigo, Nombre, CostoAntes, CostoDespues, PrecioAntes, PrecioDespues)" +
+                                Filtro(alcance, cmdUpd.Parameters);
+                            cmdUpd.Parameters.AddWithValue("@idAjuste", idAjuste);
+                            cmdUpd.Parameters.AddWithValue("@val", valor);
+                            tocados = cmdUpd.ExecuteNonQuery();
                         }
-                        if (alcance.IdMarcaExcluida != 0)
-                        {
-                            where.Add("IdMarca <> @idMarcaEx");
-                            cmdUpd.Parameters.AddWithValue("@idMarcaEx", alcance.IdMarcaExcluida);
-                        }
-                        for (int i = 0; i < alcance.CodigosExcluidos.Count; i++)
-                        {
-                            where.Add("Codigo <> @ex" + i);
-                            cmdUpd.Parameters.AddWithValue("@ex" + i, alcance.CodigosExcluidos[i]);
-                        }
-
-                        cmdUpd.CommandText = update +
-                            " OUTPUT @idAjuste, inserted.Id, inserted.Codigo, inserted.Nombre, " +
-                            "ISNULL(deleted.PrecioCosto,0), ISNULL(inserted.PrecioCosto,0), ISNULL(deleted.Precio,0), ISNULL(inserted.Precio,0) " +
-                            "INTO AJUSTES_PRECIOS_DETALLE (IdAjuste, IdArticulo, Codigo, Nombre, CostoAntes, CostoDespues, PrecioAntes, PrecioDespues)" +
-                            (where.Count > 0 ? " WHERE " + string.Join(" AND ", where) : "");
-                        cmdUpd.Parameters.AddWithValue("@idAjuste", idAjuste);
-                        cmdUpd.Parameters.AddWithValue("@val", valor);
-                        int tocados = cmdUpd.ExecuteNonQuery();
 
                         if (tocados == 0)
                         {
@@ -113,6 +123,87 @@ namespace Negocio_
                     }
                 }
             }
+        }
+
+        // El WHERE que eligen los artículos de un cambio masivo. Lo usan Aplicar (el UPDATE) y VistaPrevia (la lista de la
+        // pantalla): por eso lo que se ve en la lista es exactamente lo que se va a modificar. Todo va por parámetros.
+        // Las excepciones no dejan afuera a los artículos sin código o sin marca: "excepto la marca X" no debe saltear
+        // un artículo que no tiene marca (en SQL, NULL <> X no es verdadero y antes quedaban sin aumentar).
+        // Devuelve "" (sin filtro: todos los rubros) o " WHERE ...".
+        public static string Filtro(AlcanceAjuste alcance, SqlParameterCollection parametros)
+        {
+            if (alcance == null) throw new ArgumentNullException(nameof(alcance));
+
+            var where = new List<string>();
+            switch (alcance.Tipo)
+            {
+                case "MARCA":
+                    where.Add("IdMarca = @idSel");
+                    parametros.AddWithValue("@idSel", alcance.IdSeleccion);
+                    break;
+                case "RUBRO":
+                    if (alcance.IdSeleccion != 0)
+                    {
+                        where.Add("IdCategoria = @idSel");
+                        parametros.AddWithValue("@idSel", alcance.IdSeleccion);
+                    }
+                    break;
+                case "CODIGO":
+                    where.Add("Codigo = @codigo");
+                    parametros.AddWithValue("@codigo", (object)alcance.Codigo ?? DBNull.Value);
+                    break;
+                default:
+                    throw new ArgumentException("Alcance desconocido: " + alcance.Tipo);
+            }
+
+            if (alcance.IdMarcaExcluida != 0)
+            {
+                where.Add("(IdMarca IS NULL OR IdMarca <> @idMarcaEx)");
+                parametros.AddWithValue("@idMarcaEx", alcance.IdMarcaExcluida);
+            }
+
+            List<string> codigos = alcance.CodigosExcluidos ?? new List<string>();
+            if (codigos.Count > 0)
+            {
+                var nombres = new List<string>();
+                for (int i = 0; i < codigos.Count; i++)
+                {
+                    nombres.Add("@ex" + i);
+                    parametros.AddWithValue("@ex" + i, codigos[i]);
+                }
+                where.Add("(Codigo IS NULL OR Codigo NOT IN (" + string.Join(", ", nombres) + "))");
+            }
+
+            return where.Count > 0 ? " WHERE " + string.Join(" AND ", where) : "";
+        }
+
+        // Los artículos que tocaría Aplicar con este alcance, con sus precios de hoy (ordenados por nombre).
+        public List<FilaVistaPrevia> VistaPrevia(AlcanceAjuste alcance)
+        {
+            var filas = new List<FilaVistaPrevia>();
+            using (var cn = new SqlConnection(ConexionConfig.Cadena))
+            using (var cmd = new SqlCommand { Connection = cn })
+            {
+                cmd.CommandText = "SELECT Id, Codigo, Nombre, Stock, PrecioCosto, Precio FROM Articulos" +
+                                  Filtro(alcance, cmd.Parameters) + " ORDER BY Nombre, Id";
+                cn.Open();
+                using (var r = cmd.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        filas.Add(new FilaVistaPrevia
+                        {
+                            Id = r.GetInt32(0),
+                            Codigo = r.IsDBNull(1) ? "" : r.GetString(1),
+                            Nombre = r.IsDBNull(2) ? "" : r.GetString(2),
+                            Stock = r.GetInt32(3),
+                            PrecioCosto = r.GetDecimal(4),
+                            Precio = r.IsDBNull(5) ? (decimal?)null : r.GetDecimal(5)
+                        });
+                    }
+                }
+            }
+            return filas;
         }
 
         private static string TextoExcepciones(AlcanceAjuste a)

@@ -110,6 +110,10 @@
     <Compile Include="Cambiar Precio Por Marca.Designer.cs">
       <DependentUpon>Cambiar Precio Por Marca.cs</DependentUpon>
     </Compile>
+    <Compile Include="Cambiar Precio Por Marca.VistaPrevia.cs">
+      <DependentUpon>Cambiar Precio Por Marca.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="CargarProveedor.cs">
       <SubType>Form</SubType>
     </Compile>

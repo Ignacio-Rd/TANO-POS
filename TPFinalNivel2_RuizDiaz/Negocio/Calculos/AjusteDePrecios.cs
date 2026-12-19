@@ -12,6 +12,12 @@ namespace Negocio_.Calculos
         CifraCosto
     }
 
+    public class PreciosAjustados
+    {
+        public decimal Costo { get; set; }
+        public decimal? Precio { get; set; }
+    }
+
     // Arma el UPDATE de precios para "Cambiar precios" (por código, marca o rubro).
     // Antes la misma tabla de tipos estaba copiada en tres clases y un tipo desconocido generaba SQL inválido.
     // Los precios se guardan siempre redondeados a 2 decimales (ROUND), así un aumento por porcentaje no deja centésimas sueltas.
@@ -32,6 +38,34 @@ namespace Negocio_.Calculos
                     throw new ArgumentException(
                         "Tipo de ajuste de precio desconocido: '" + tipoAjuste + "'.", nameof(tipoAjuste));
             }
+        }
+
+        // Cuenta en memoria lo mismo que hace SentenciaUpdate en SQL Server, para mostrar los precios nuevos ANTES de aplicar:
+        // ROUND(x, 2) de SQL redondea las mitades alejándose del cero (AwayFromZero). Un precio NULL sigue siendo NULL.
+        public static PreciosAjustados Calcular(TipoAjustePrecio tipoAjuste, decimal valor, decimal costo, decimal? precio)
+        {
+            bool tocaCosto, tocaPrecio, porcentaje;
+            switch (tipoAjuste)
+            {
+                case TipoAjustePrecio.PorcentajeCostoYVenta: tocaCosto = true; tocaPrecio = true; porcentaje = true; break;
+                case TipoAjustePrecio.CifraCostoYVenta: tocaCosto = true; tocaPrecio = true; porcentaje = false; break;
+                case TipoAjustePrecio.PorcentajeVenta: tocaCosto = false; tocaPrecio = true; porcentaje = true; break;
+                case TipoAjustePrecio.CifraVenta: tocaCosto = false; tocaPrecio = true; porcentaje = false; break;
+                case TipoAjustePrecio.PorcentajeCosto: tocaCosto = true; tocaPrecio = false; porcentaje = true; break;
+                case TipoAjustePrecio.CifraCosto: tocaCosto = true; tocaPrecio = false; porcentaje = false; break;
+                default:
+                    throw new ArgumentOutOfRangeException(
+                        nameof(tipoAjuste), tipoAjuste, "Tipo de ajuste de precio desconocido.");
+            }
+
+            Func<decimal, decimal> ajustar = x => Math.Round(
+                porcentaje ? x * (1 + valor / 100m) : x + valor, 2, MidpointRounding.AwayFromZero);
+
+            return new PreciosAjustados
+            {
+                Costo = tocaCosto ? ajustar(costo) : costo,
+                Precio = tocaPrecio && precio.HasValue ? ajustar(precio.Value) : precio
+            };
         }
 
         public static string SentenciaUpdate(string tipoAjuste)
