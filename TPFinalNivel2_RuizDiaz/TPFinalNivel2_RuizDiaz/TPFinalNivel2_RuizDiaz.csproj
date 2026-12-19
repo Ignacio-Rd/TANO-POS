@@ -173,6 +173,7 @@
     <Compile Include="Diseno\ItemMenu.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="Diseno\NavegadorDeZonas.cs" />
     <Compile Include="Diseno\TarjetaPanel.cs">
       <SubType>Component</SubType>
     </Compile>

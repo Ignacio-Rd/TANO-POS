@@ -29,6 +29,12 @@ namespace TPFinalNivel2_RuizDiaz
         private bool _actualizando;
         private string _ultimoError;
 
+        // Navegación con ← / → entre barra lateral, accesos rápidos y turno de caja.
+        private NavegadorDeZonas _navegador;
+        private ItemMenu _ultimoItemMenu;     // último ítem del menú que tuvo el foco (al volver a la barra se retoma ahí)
+        private BotonPlano _primerAcceso;
+        private TarjetaPanel _tarjetaAccesos, _tarjetaTurno;
+
         private void ConstruirInterfaz()
         {
             SuspendLayout();
@@ -40,8 +46,11 @@ namespace TPFinalNivel2_RuizDiaz
             zonaPrincipal.Controls.Add(ConstruirTablero());
             zonaPrincipal.Controls.Add(ConstruirEncabezado());
 
+            Panel barraLateral = ConstruirBarraLateral();
             Controls.Add(zonaPrincipal);
-            Controls.Add(ConstruirBarraLateral());
+            Controls.Add(barraLateral);
+
+            ConfigurarNavegacionPorZonas(barraLateral);
 
             // Relojes y actualización automática del tablero
             _timerReloj = new System.Windows.Forms.Timer { Interval = 15000 };
@@ -177,6 +186,7 @@ namespace TPFinalNivel2_RuizDiaz
         {
             var item = new ItemMenu { Text = texto, Icono = icono, Atajo = atajo, Dock = DockStyle.Fill };
             item.Activado += (s, e) => accion();
+            item.Enter += (s, e) => _ultimoItemMenu = item;
 
             if (tecla.HasValue)
                 _atajos[tecla.Value] = accion;
@@ -405,13 +415,13 @@ namespace TPFinalNivel2_RuizDiaz
             rejilla.Controls.Add(CrearKpi("Medios digitales", out _lblDigital, out _lblDigitalDetalle), 2, 0);
             rejilla.Controls.Add(CrearKpi("Deuda de clientes", out _lblDeuda, out _lblDeudaDetalle), 3, 0);
 
-            TarjetaPanel accesos = ConstruirAccesosRapidos();
-            rejilla.Controls.Add(accesos, 0, 1);
-            rejilla.SetColumnSpan(accesos, 2);
+            _tarjetaAccesos = ConstruirAccesosRapidos();
+            rejilla.Controls.Add(_tarjetaAccesos, 0, 1);
+            rejilla.SetColumnSpan(_tarjetaAccesos, 2);
 
-            TarjetaPanel turno = ConstruirTarjetaTurno();
-            rejilla.Controls.Add(turno, 2, 1);
-            rejilla.SetColumnSpan(turno, 2);
+            _tarjetaTurno = ConstruirTarjetaTurno();
+            rejilla.Controls.Add(_tarjetaTurno, 2, 1);
+            rejilla.SetColumnSpan(_tarjetaTurno, 2);
 
             contenido.Controls.Add(rejilla);
             return contenido;
@@ -481,7 +491,7 @@ namespace TPFinalNivel2_RuizDiaz
             };
             pila.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            AgregarAcceso(pila, "Nueva venta", "F1", VarianteBoton.Primario, AbrirVenta);
+            _primerAcceso = AgregarAcceso(pila, "Nueva venta", "F1", VarianteBoton.Primario, AbrirVenta);
             AgregarAcceso(pila, "Ver informe de fondos", "F2", VarianteBoton.Secundario, AbrirInformeDeFondos);
             AgregarAcceso(pila, "Fiados", "F5", VarianteBoton.Secundario, AbrirDeudores);
             AgregarAcceso(pila, "Ingreso de mercadería", "F7", VarianteBoton.Secundario, AbrirIngresoDeMercaderia);
@@ -506,7 +516,7 @@ namespace TPFinalNivel2_RuizDiaz
             return tarjeta;
         }
 
-        private static void AgregarAcceso(TableLayoutPanel pila, string texto, string atajo, VarianteBoton variante, Action accion)
+        private static BotonPlano AgregarAcceso(TableLayoutPanel pila, string texto, string atajo, VarianteBoton variante, Action accion)
         {
             var boton = new BotonPlano
             {
@@ -522,6 +532,29 @@ namespace TPFinalNivel2_RuizDiaz
 
             pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             pila.Controls.Add(boton, 0, pila.RowStyles.Count - 1);
+            return boton;
+        }
+
+        // ================= Navegación con ← / → =================
+
+        // Ciclo horizontal: barra lateral → accesos rápidos → turno de caja → barra lateral (← al revés).
+        // Al entrar en cada zona se enfoca siempre lo mismo, si está habilitado:
+        //   - barra lateral: el último ítem del menú que se usó, o "Nueva venta" (nunca "Salir" del pie);
+        //   - accesos rápidos: "Nueva venta";
+        //   - turno de caja: el desplegable de cajero; si no se puede (cerrando / imprimiendo), el primer botón habilitado.
+        private void ConfigurarNavegacionPorZonas(Panel barraLateral)
+        {
+            _navegador = new NavegadorDeZonas(
+                new ZonaDeFoco("Barra lateral", barraLateral, () => new Control[] { _ultimoItemMenu, _primerItem }),
+                new ZonaDeFoco("Accesos rápidos", _tarjetaAccesos, () => new Control[] { _primerAcceso }),
+                new ZonaDeFoco("Turno de caja", _tarjetaTurno, () => new Control[] { _cmbCajero, _btnSumarCajero, _btnCerrarCaja }));
+        }
+
+        // El control que recibe la tecla. En el ComboBox editable el foco lo tiene su cuadro de texto interno:
+        // FromChildHandle sube hasta el ComboBox.
+        private Control ControlConFoco(ref Message msg)
+        {
+            return Control.FromChildHandle(msg.HWnd) ?? ActiveControl;
         }
 
         // ================= Datos =================

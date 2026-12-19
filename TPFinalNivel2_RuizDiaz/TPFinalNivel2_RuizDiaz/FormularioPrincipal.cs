@@ -17,7 +17,9 @@ namespace TPFinalNivel2_RuizDiaz
             ConstruirInterfaz();
         }
 
-        // Teclas rápidas globales de la pantalla principal (F1..F12, Ctrl+P). Se resuelven antes que cualquier control.
+        // Teclas rápidas globales de la pantalla principal (F1..F12, Ctrl+P, Ctrl+E). Se resuelven antes que cualquier control.
+        // Después, ← / → cambian de zona (barra lateral, accesos rápidos, turno de caja), salvo que la tecla sea del
+        // control: escribir en el combo de cajero o moverse en su lista abierta (ver Diseno/NavegadorDeZonas.cs).
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
             Action accion;
@@ -26,6 +28,9 @@ namespace TPFinalNivel2_RuizDiaz
                 accion();
                 return true;
             }
+
+            if (_navegador != null && _navegador.Procesar(keyData, ControlConFoco(ref msg)))
+                return true;
 
             return base.ProcessCmdKey(ref msg, keyData);
         }
