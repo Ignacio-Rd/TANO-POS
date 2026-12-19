@@ -144,15 +144,18 @@ namespace POS.Pruebas.Integracion
         }
 
         [Test]
-        public void ElFondoInicialDelEfectivoSeInformaPeroNoSeSumaAlTotal()
+        public void ElFondoInicialNoEntraEnElInforme()
         {
+            // Aunque los métodos tengan fondo inicial cargado, el informe muestra solo lo que se movió en el período.
+            Ejecutar("UPDATE metodos_de_pago SET fondo_inicial = 5000 WHERE id_metodo IN (@e, @d)", P("@e", _efectivo), P("@d", _debito));
             Venta(MedioDia, 200m, _efectivo);
 
             var informe = new Venta_Por_Producto_Negocio().ObtenerResumenInforme(Inicio, Fin);
 
-            decimal fondoEnBase = Escalar<decimal>("SELECT fondo_inicial FROM metodos_de_pago WHERE metodo_pago = 'Efectivo'");
-            Assert.That(informe.FondoInicialEfectivo, Is.EqualTo(fondoEnBase));
             Assert.That(informe.EfectivoVentas, Is.EqualTo(200m));
+            Assert.That(informe.TotalGeneralRecaudado, Is.EqualTo(200m));
+            // Débito no tuvo movimientos: con fondo cargado ya no aparece en el desglose.
+            Assert.That(informe.DesgloseMetodos.Any(m => m.Nombre == "Débito"), Is.False);
         }
 
         [Test]

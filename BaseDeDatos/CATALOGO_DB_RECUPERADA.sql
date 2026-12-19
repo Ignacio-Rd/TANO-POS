@@ -437,5 +437,51 @@ CREATE VIEW dbo.vw_PagosVenta AS
       AND NOT EXISTS (SELECT 1 FROM dbo.PagosVenta P WHERE P.IdVenta = V.Id);
 GO
 
+-- ---------------------------------------------------------------
+-- 11. EMPLEADOS (CAJEROS) Y TURNOS DE CAJA
+--
+-- Empleados: baja logica con Activo (no se borran: los turnos viejos los siguen nombrando).
+-- TurnosCaja: un turno arranca cuando se confirma el primer cajero (FechaHoraInicio) y termina con "Cerrar caja"
+--             (FechaHoraCierre). Abierto = FechaHoraCierre IS NULL. Solo puede haber UN turno abierto a la vez.
+-- TurnosCajaEmpleados: los cajeros de cada turno (hasta 3; el maximo lo controla el programa en una transaccion).
+-- El informe del cierre usa la franja [FechaHoraInicio, FechaHoraCierre]: las ventas no guardan el turno.
+-- ---------------------------------------------------------------
+IF OBJECT_ID('dbo.Empleados', 'U') IS NULL
+CREATE TABLE dbo.Empleados (
+    Id        INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_Empleados PRIMARY KEY,
+    Nombre    NVARCHAR(100) NOT NULL,
+    Activo    BIT           NOT NULL CONSTRAINT DF_Empleados_Activo DEFAULT 1,
+    FechaAlta DATETIME      NOT NULL CONSTRAINT DF_Empleados_FechaAlta DEFAULT GETDATE(),
+    CONSTRAINT CK_Empleados_Nombre CHECK (LEN(LTRIM(RTRIM(Nombre))) > 0)
+);
+GO
+
+-- Sin nombres repetidos (la intercalacion de la base no distingue mayusculas: "Ana" y "ANA" son el mismo).
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'UQ_Empleados_Nombre' AND object_id = OBJECT_ID('dbo.Empleados'))
+    CREATE UNIQUE INDEX UQ_Empleados_Nombre ON dbo.Empleados (Nombre);
+GO
+
+IF OBJECT_ID('dbo.TurnosCaja', 'U') IS NULL
+CREATE TABLE dbo.TurnosCaja (
+    Id              INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_TurnosCaja PRIMARY KEY,
+    FechaHoraInicio DATETIME NOT NULL CONSTRAINT DF_TurnosCaja_Inicio DEFAULT GETDATE(),
+    FechaHoraCierre DATETIME NULL,
+    CONSTRAINT CK_TurnosCaja_Rango CHECK (FechaHoraCierre IS NULL OR FechaHoraCierre >= FechaHoraInicio)
+);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'IX_TurnosCaja_Abierto' AND object_id = OBJECT_ID('dbo.TurnosCaja'))
+    CREATE INDEX IX_TurnosCaja_Abierto ON dbo.TurnosCaja (FechaHoraCierre) INCLUDE (FechaHoraInicio);
+GO
+
+IF OBJECT_ID('dbo.TurnosCajaEmpleados', 'U') IS NULL
+CREATE TABLE dbo.TurnosCajaEmpleados (
+    IdTurno          INT      NOT NULL CONSTRAINT FK_TurnosCajaEmpleados_Turno    REFERENCES dbo.TurnosCaja(Id) ON DELETE CASCADE,
+    IdEmpleado       INT      NOT NULL CONSTRAINT FK_TurnosCajaEmpleados_Empleado REFERENCES dbo.Empleados(Id),
+    FechaHoraIngreso DATETIME NOT NULL CONSTRAINT DF_TurnosCajaEmpleados_Ingreso DEFAULT GETDATE(),
+    CONSTRAINT PK_TurnosCajaEmpleados PRIMARY KEY (IdTurno, IdEmpleado)   -- el mismo cajero no se repite en un turno
+);
+GO
+
 PRINT 'Base CATALOGO_DB_RECUPERADA lista.';
 GO

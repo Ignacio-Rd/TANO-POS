@@ -239,6 +239,20 @@
     </Compile>
     <Compile Include="Informes\ImpresionInformeArticulos.cs" />
     <Compile Include="Informes\FirmaResponsable.cs" />
+    <Compile Include="Informes\ImpresionInformeCaja.cs" />
+    <Compile Include="Caja\ControladorTurno.cs" />
+    <Compile Include="Caja\SelectorCajero.cs" />
+    <Compile Include="Caja\ImpresionCierreCaja.cs" />
+    <Compile Include="Caja\EmpleadosForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Caja\ElegirCajeroForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FormularioPrincipal.Turno.cs">
+      <DependentUpon>FormularioPrincipal.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Infraestructura\EdicionRapidaArticulo.cs" />
     <Compile Include="Infraestructura\InstanciaUnica.cs" />
     <Compile Include="Infraestructura\LectorNumerico.cs" />

@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using Dominio;
 using Negocio_.Calculos;
@@ -59,7 +60,6 @@ namespace POS.Pruebas.Unitarias
             var informe = new InformeCaja
             {
                 EfectivoVentas = efectivo,
-                FondoInicialEfectivo = 500m,
                 DesgloseMetodos = new List<MetodoResumen> { new MetodoResumen { Nombre = "Débito", Total = debito } }
             };
 
@@ -68,31 +68,21 @@ namespace POS.Pruebas.Unitarias
             Assert.That(informe.TotalGeneralRecaudado, Is.EqualTo(1350m));
         }
 
+        // El informe ya no tiene fondo inicial: ni el efectivo ni los medios ni el total lo pueden sumar.
         [Test]
-        public void CierreDeCaja_ElFondoInicialNoSeSumaAlTotalRecaudado()
+        public void CierreDeCaja_ElInformeNoTieneFondoInicial()
         {
-            var sinFondo = new InformeCaja { EfectivoVentas = 870m, FondoInicialEfectivo = 0m };
-            var conFondo = new InformeCaja { EfectivoVentas = 870m, FondoInicialEfectivo = 5000m };
-
-            Assert.That(conFondo.TotalGeneralRecaudado, Is.EqualTo(sinFondo.TotalGeneralRecaudado));
+            Assert.That(typeof(InformeCaja).GetProperties().Select(p => p.Name), Has.None.Contains("Fondo"));
+            Assert.That(typeof(MetodoResumen).GetProperties().Select(p => p.Name), Has.None.Contains("Fondo"));
         }
 
         [Test]
-        public void CierreDeCaja_ElFondoInicialSiEntraAlEfectivoNeto()
-        {
-            // Se arranca con 10000 en caja y el movimiento del período deja 870 netos.
-            var informe = new InformeCaja { EfectivoVentas = 870m, FondoInicialEfectivo = 10000m };
-
-            Assert.That(informe.EfectivoNetoConFondo, Is.EqualTo(10870m));
-            Assert.That(informe.EfectivoVentas, Is.EqualTo(870m), "El movimiento neto no se altera");
-        }
-
-        [Test]
-        public void CierreDeCaja_SinFondo_EfectivoNetoEsElMovimiento()
+        public void CierreDeCaja_ElEfectivoDelInformeEsSoloElMovimientoDelPeriodo()
         {
             var informe = new InformeCaja { EfectivoVentas = 870m };
 
-            Assert.That(informe.EfectivoNetoConFondo, Is.EqualTo(870m));
+            Assert.That(informe.EfectivoTotalReal, Is.EqualTo(870m));
+            Assert.That(informe.TotalGeneralRecaudado, Is.EqualTo(870m));
         }
     }
 }

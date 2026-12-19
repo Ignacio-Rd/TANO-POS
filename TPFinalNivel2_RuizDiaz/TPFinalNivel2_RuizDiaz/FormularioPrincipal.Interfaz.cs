@@ -57,6 +57,7 @@ namespace TPFinalNivel2_RuizDiaz
                 if (_primerItem != null)
                     _primerItem.Focus();        // Enter ya abre "Nueva venta"
                 var tarea = ActualizarIndicadoresAsync();
+                var turno = CargarTurnoAsync();
             };
 
             Disposed += (s, e) =>
@@ -90,7 +91,7 @@ namespace TPFinalNivel2_RuizDiaz
             _primerItem = AgregarItem(menu, "Nueva venta", "\uE7BF", "F1", Keys.F1, AbrirVenta, ref fila);
 
             AgregarGrupo(menu, "CAJA", ref fila);
-            AgregarItem(menu, "Cierre de caja", "\uE8EF", "F2", Keys.F2, AbrirCierreDeCaja, ref fila);
+            AgregarItem(menu, "Ver informe de fondos", "\uE8EF", "F2", Keys.F2, AbrirInformeDeFondos, ref fila);
             AgregarItem(menu, "Gastos varios", "\uE8F9", "F3", Keys.F3, AbrirGastosVarios, ref fila);
             AgregarItem(menu, "Métodos de pago", "\uE8C7", "F4", Keys.F4, AbrirMetodosDePago, ref fila);
 
@@ -326,9 +327,8 @@ namespace TPFinalNivel2_RuizDiaz
                 BackColor = Color.White
             };
 
-            // De derecha a izquierda: usuario, fecha y hora, estado de caja.
-            Label etiquetaUsuario;
-            chips.Controls.Add(CrearChip("USUARIO", Environment.UserName, 170, out etiquetaUsuario));
+            // De derecha a izquierda: cajeros del turno, fecha y hora, efectivo del día.
+            chips.Controls.Add(CrearChip("CAJERO/S", "--", 170, out _lblCajeroEncabezado));
             chips.Controls.Add(CrearChip("FECHA Y HORA", "--", 170, out _lblReloj));
             chips.Controls.Add(CrearChip("EFECTIVO NETO HOY", "--", 200, out _lblEfectivoEncabezado));
 
@@ -409,9 +409,9 @@ namespace TPFinalNivel2_RuizDiaz
             rejilla.Controls.Add(accesos, 0, 1);
             rejilla.SetColumnSpan(accesos, 2);
 
-            TarjetaPanel atajos = ConstruirAtajos();
-            rejilla.Controls.Add(atajos, 2, 1);
-            rejilla.SetColumnSpan(atajos, 2);
+            TarjetaPanel turno = ConstruirTarjetaTurno();
+            rejilla.Controls.Add(turno, 2, 1);
+            rejilla.SetColumnSpan(turno, 2);
 
             contenido.Controls.Add(rejilla);
             return contenido;
@@ -482,9 +482,25 @@ namespace TPFinalNivel2_RuizDiaz
             pila.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
             AgregarAcceso(pila, "Nueva venta", "F1", VarianteBoton.Primario, AbrirVenta);
-            AgregarAcceso(pila, "Cierre de caja", "F2", VarianteBoton.Secundario, AbrirCierreDeCaja);
+            AgregarAcceso(pila, "Ver informe de fondos", "F2", VarianteBoton.Secundario, AbrirInformeDeFondos);
             AgregarAcceso(pila, "Fiados", "F5", VarianteBoton.Secundario, AbrirDeudores);
             AgregarAcceso(pila, "Ingreso de mercadería", "F7", VarianteBoton.Secundario, AbrirIngresoDeMercaderia);
+
+            // Resumen del teclado (la tarjeta "Teclado" dejó su lugar al turno de caja).
+            var teclado = new Label
+            {
+                Text = "F1–F12 módulos  ·  Ctrl+P impresora  ·  Ctrl+E empleados",
+                Font = Tema.Fuente(8.5f),
+                ForeColor = Tema.TextoSuave,
+                Dock = DockStyle.Fill,
+                Height = 20,
+                AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                BackColor = Color.Transparent,
+                Margin = Padding.Empty
+            };
+            pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            pila.Controls.Add(teclado, 0, pila.RowStyles.Count - 1);
 
             tarjeta.Controls.Add(pila);
             return tarjeta;
@@ -498,83 +514,14 @@ namespace TPFinalNivel2_RuizDiaz
                 Atajo = atajo,
                 Variante = variante,
                 Dock = DockStyle.Fill,
-                Height = 50,
-                Margin = new Padding(0, 0, 0, 10),
+                Height = 44,
+                Margin = new Padding(0, 0, 0, 8),
                 Font = Tema.Fuente(11f, true)
             };
             boton.Click += (s, e) => accion();
 
             pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             pila.Controls.Add(boton, 0, pila.RowStyles.Count - 1);
-        }
-
-        private TarjetaPanel ConstruirAtajos()
-        {
-            var tarjeta = new TarjetaPanel
-            {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 0, 16, 16),
-                Titulo = "Teclado"
-            };
-
-            var lista = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 2,
-                BackColor = Color.Transparent
-            };
-            lista.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
-            lista.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-
-            AgregarAtajo(lista, "F1 – F12", "Abrir un módulo del menú");
-            AgregarAtajo(lista, "↑  ↓  Enter", "Moverse por el menú y abrir");
-            AgregarAtajo(lista, "Ctrl+P", "Configurar la impresora");
-            AgregarAtajo(lista, "En ventas:", "");
-            AgregarAtajo(lista, "Enter", "Agregar artículo (vacío = cobrar)");
-            AgregarAtajo(lista, "5 *", "Cantidad antes del código");
-            AgregarAtajo(lista, "↑ ↓   Supr", "Elegir y quitar un artículo");
-            AgregarAtajo(lista, "←  →", "Cambiar la forma de pago");
-            AgregarAtajo(lista, "F2 al cobrar", "Pago mixto (varios medios)");
-            AgregarAtajo(lista, "Ctrl+M", "Modificar un artículo");
-            AgregarAtajo(lista, "Ctrl+F   Esc", "Fiados   /   salir de la venta");
-
-            tarjeta.Controls.Add(lista);
-            return tarjeta;
-        }
-
-        private static void AgregarAtajo(TableLayoutPanel lista, string tecla, string descripcion)
-        {
-            bool esTitulo = descripcion.Length == 0;
-
-            var etiquetaTecla = new Label
-            {
-                Text = tecla,
-                Font = esTitulo ? Tema.Fuente(9f, true) : Tema.Fuente(9.5f, true),
-                ForeColor = esTitulo ? Tema.TextoSuave : Tema.SeleccionTexto,
-                AutoSize = false,
-                Height = esTitulo ? 30 : 26,
-                Dock = DockStyle.Fill,
-                TextAlign = esTitulo ? ContentAlignment.BottomLeft : ContentAlignment.MiddleLeft,
-                BackColor = Color.Transparent
-            };
-            var etiquetaDescripcion = new Label
-            {
-                Text = descripcion,
-                Font = Tema.Fuente(9.5f),
-                ForeColor = Tema.Texto,
-                AutoSize = false,
-                Height = 26,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                BackColor = Color.Transparent
-            };
-
-            int fila = lista.RowStyles.Count;
-            lista.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            lista.Controls.Add(etiquetaTecla, 0, fila);
-            lista.Controls.Add(etiquetaDescripcion, 1, fila);
         }
 
         // ================= Datos =================
@@ -614,8 +561,9 @@ namespace TPFinalNivel2_RuizDiaz
                                             + "gastos " + informe.TotalGastosVarios.ToString("C")
                                             + " · proveedores " + informe.TotalPagosProveedores.ToString("C");
 
-                _lblEfectivo.Text = informe.EfectivoNetoConFondo.ToString("C");
-                _lblEfectivoDetalle.Text = "Incluye fondo inicial: " + informe.FondoInicialEfectivo.ToString("C") + Environment.NewLine + "Ventas y cobros menos salidas";
+                // Sin fondo inicial: solo lo que se movió hoy en efectivo.
+                _lblEfectivo.Text = informe.EfectivoVentas.ToString("C");
+                _lblEfectivoDetalle.Text = "Ventas y cobros en efectivo" + Environment.NewLine + "menos gastos y proveedores";
 
                 _lblDigital.Text = digital.ToString("C");
                 _lblDigitalDetalle.Text = informe.DesgloseMetodos.Count == 0
@@ -626,7 +574,7 @@ namespace TPFinalNivel2_RuizDiaz
                 _lblDeudaDetalle.Text = "Fiado hoy: " + informe.VentasFiadasNuevas.ToString("C")
                                         + Environment.NewLine + "Cobrado hoy: " + informe.CobroDeudores.ToString("C");
 
-                _lblEfectivoEncabezado.Text = informe.EfectivoNetoConFondo.ToString("C");
+                _lblEfectivoEncabezado.Text = informe.EfectivoVentas.ToString("C");
                 _ultimoError = null;
             }
             catch (Exception ex)

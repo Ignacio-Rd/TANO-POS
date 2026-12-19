@@ -44,7 +44,7 @@ namespace TPFinalNivel2_RuizDiaz
         }
 
         private void AbrirVenta() { AbrirModulo(() => new REGISTRADORA_DE_COMPRAS()); }
-        private void AbrirCierreDeCaja() { AbrirModulo(() => new FechaInformeDeVentas()); }
+        private void AbrirInformeDeFondos() { AbrirModulo(() => new FechaInformeDeVentas()); }
         private void AbrirGastosVarios() { AbrirModulo(() => new GastosVarios()); }
         private void AbrirMetodosDePago() { AbrirModulo(() => new formas_de_pago()); }
         private void AbrirDeudores() { AbrirModulo(() => new ListaDeudores()); }

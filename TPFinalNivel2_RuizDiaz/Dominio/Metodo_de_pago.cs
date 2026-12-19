@@ -14,7 +14,7 @@ namespace Dominio
 
         public decimal porcentaje { get; set;}
 
-        // Plata con la que arranca este método (columna fondo_inicial). Informativo, y el de Efectivo entra al efectivo neto.
+        // Plata con la que arranca este método (columna fondo_inicial). Solo se configura: los informes de caja no lo usan.
         public decimal FondoInicial { get; set; }
 
 

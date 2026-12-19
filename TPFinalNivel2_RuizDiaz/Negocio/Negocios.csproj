@@ -46,6 +46,7 @@
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Management" />
+    <Reference Include="System.Transactions" />
     <Reference Include="System.Xml.Linq" />
     <Reference Include="System.Data.DataSetExtensions" />
     <Reference Include="Microsoft.CSharp" />
@@ -62,14 +63,17 @@
     <Compile Include="Calculos\ConciliacionCaja.cs" />
     <Compile Include="Calculos\FiltroArticulos.cs" />
     <Compile Include="Calculos\IPorcentajeMetodoPago.cs" />
+    <Compile Include="Calculos\ReglasTurno.cs" />
     <Compile Include="Calculos\ServicioCobro.cs" />
     <Compile Include="Calculos\SesionPagoMixto.cs" />
     <Compile Include="CategoriaNegocio.cs" />
     <Compile Include="ClienteNegocio.cs" />
     <Compile Include="ConexionConfig.cs" />
     <Compile Include="EdicionRapidaArticulo.cs" />
+    <Compile Include="EmpleadoNegocio.cs" />
     <Compile Include="ImpresionNeogcio.cs" />
     <Compile Include="InformeArticulosNegocio.cs" />
+    <Compile Include="ITurnosCaja.cs" />
     <Compile Include="Impresion\EstadoImpresoraWmi.cs" />
     <Compile Include="Impresion\Impresion.cs" />
     <Compile Include="AjustePreciosNegocio.cs" />
@@ -81,6 +85,7 @@
     <Compile Include="ProveedorNegocio.cs" />
     <Compile Include="RegistroErrores.cs" />
     <Compile Include="TtotalPorFechNegocio.cs" />
+    <Compile Include="TurnoCajaNegocio.cs" />
     <Compile Include="VentaNegocio.cs" />
     <Compile Include="VentaNegocio.Transacciones.cs" />
     <Compile Include="Venta_Por_Producto_Negocio.cs" />

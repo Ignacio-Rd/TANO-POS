@@ -415,9 +415,8 @@ SELECT
                 // =============================================
                 datos.LimpiarParametros();
                 datos.SetearConsulta(@"
-SELECT 
+SELECT
     M.metodo_pago,
-    M.fondo_inicial,
 
     -- Entradas: la parte de cada venta que se pagó con este medio (sola o junto a otros medios)
     ISNULL((SELECT SUM(PV.Total) FROM vw_PagosVenta PV
@@ -446,7 +445,6 @@ AND (
     OR EXISTS(SELECT 1 FROM PAGOS_DEUDORES P WHERE P.IdMetodoPago = M.id_metodo AND P.Fecha BETWEEN @inicio AND @fin)
     OR EXISTS(SELECT 1 FROM PAGOS_PROVEEDORES PAG WHERE PAG.IdMetodoPago = M.id_metodo AND PAG.Fecha BETWEEN @inicio AND @fin)
     OR EXISTS(SELECT 1 FROM PAGOS_VARIOS PV WHERE PV.IdMetodoPago = M.id_metodo AND PV.Fecha BETWEEN @inicio AND @fin)
-    OR M.fondo_inicial <> 0
 )
 ");
                 datos.setearParametro("@inicio", inicio);
@@ -460,29 +458,20 @@ AND (
                     decimal cobros = (decimal)datos.Lector["TotalCobros"];
                     decimal proveedores = (decimal)datos.Lector["TotalProveedores"];
                     decimal gastos = (decimal)datos.Lector["TotalGastosVarios"];
-                    decimal fondo = (decimal)datos.Lector["fondo_inicial"];
 
                     informe.DesgloseMetodos.Add(new MetodoResumen
                     {
                         Nombre = datos.Lector["metodo_pago"].ToString(),
                         Total = ConciliacionCaja.NetoMetodo(ventas, cobros, proveedores, gastos),  // Neto
                         PagosProveedores = proveedores,
-                        GastosVarios = gastos,
-                        FondoInicial = fondo
+                        GastosVarios = gastos
                     });
                 }
 
                 datos.Lector.Close();
                 datos.CerrarConexion();
 
-                // Traer fondo inicial del efectivo
-                datos.LimpiarParametros();
-                datos.SetearConsulta("SELECT fondo_inicial FROM metodos_de_pago WHERE metodo_pago = 'Efectivo'");
-                datos.EjecutarLectura();
-                if (datos.Lector.Read())
-                    informe.FondoInicialEfectivo = (decimal)datos.Lector["fondo_inicial"];
-                datos.Lector.Close();
-                datos.CerrarConexion();
+                // El fondo inicial de los métodos de pago no forma parte del informe (solo lo que se movió en el período).
 
                 // El total general recaudado lo calcula InformeCaja.TotalGeneralRecaudado (propiedad de solo lectura).
 
