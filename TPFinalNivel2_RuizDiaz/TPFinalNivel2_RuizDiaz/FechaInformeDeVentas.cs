@@ -96,17 +96,24 @@ namespace TPFinalNivel2_RuizDiaz
             _informe = datosInforme;
             _desde = fechaInicio;
             _hasta = fechaFin;
-            _paginaActual = 1;
-            _seccionActual = 0;  // ← nuevo
-            _metodoActual = 0;  // ← nuevo
-            _yGlobal = 0;
             PrintDocument pd = new PrintDocument();
+            // La vista previa dibuja las hojas y después "Imprimir" las vuelve a dibujar:
+            // sin reiniciar, la segunda pasada arranca con el informe ya terminado y sale la hoja en blanco.
+            pd.BeginPrint += DocumentoImpresion_BeginPrint;
             pd.PrintPage += DocumentoImpresion_PrintPage;
 
-            PrintPreviewDialog ppd = new PrintPreviewDialog { Document = pd };
-            ppd.ShowDialog();
+            using (PrintPreviewDialog ppd = new PrintPreviewDialog { Document = pd })
+            {
+                ppd.ShowDialog();
+            }
+        }
 
-
+        private void DocumentoImpresion_BeginPrint(object sender, PrintEventArgs e)
+        {
+            _paginaActual = 1;
+            _seccionActual = 0;
+            _metodoActual = 0;
+            _yGlobal = 0;
         }
 
         private void DocumentoImpresion_PrintPage(object sender, PrintPageEventArgs e)

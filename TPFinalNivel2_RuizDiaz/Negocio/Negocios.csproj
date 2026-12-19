@@ -67,6 +67,7 @@
     <Compile Include="CategoriaNegocio.cs" />
     <Compile Include="ClienteNegocio.cs" />
     <Compile Include="ConexionConfig.cs" />
+    <Compile Include="EdicionRapidaArticulo.cs" />
     <Compile Include="ImpresionNeogcio.cs" />
     <Compile Include="InformeArticulosNegocio.cs" />
     <Compile Include="Impresion\EstadoImpresoraWmi.cs" />

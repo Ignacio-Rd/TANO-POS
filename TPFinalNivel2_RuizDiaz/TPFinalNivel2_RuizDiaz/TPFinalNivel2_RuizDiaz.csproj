@@ -149,6 +149,10 @@
     <Compile Include="Form1.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Form1.EdicionEnGrilla.cs">
+      <DependentUpon>Form1.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Form1.Designer.cs">
       <DependentUpon>Form1.cs</DependentUpon>
     </Compile>
@@ -235,6 +239,7 @@
     </Compile>
     <Compile Include="Informes\ImpresionInformeArticulos.cs" />
     <Compile Include="Informes\FirmaResponsable.cs" />
+    <Compile Include="Infraestructura\EdicionRapidaArticulo.cs" />
     <Compile Include="Infraestructura\InstanciaUnica.cs" />
     <Compile Include="Infraestructura\LectorNumerico.cs" />
     <Compile Include="Infraestructura\ManejadorErrores.cs" />

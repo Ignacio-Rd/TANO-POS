@@ -30,6 +30,7 @@ namespace TPFinalNivel2_RuizDiaz
             CrearFiltroPorCodigo();
             Diseno.Estilizador.Aplicar(this);
             UbicarFiltros();
+            ConfigurarEdicionEnGrilla();
         }
 
         // Dos filtros, uno debajo del otro: por código (arriba) y por nombre (el de siempre, que también busca por marca).

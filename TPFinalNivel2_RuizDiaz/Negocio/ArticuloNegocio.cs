@@ -379,6 +379,161 @@ namespace Negocios
             catch (Exception) { throw; }
         }
 
+        // ---------- Edición rápida desde la grilla de Artículos ----------
+        // Cambian UNA sola columna del artículo (filtrando por su Id). valorAnterior es lo que mostraba la grilla: si en la
+        // base ya hay otra cosa (una venta descontó stock, otra pantalla cambió el precio) no se pisa nada y se devuelve
+        // CambiadoEnOtraPantalla con el valor actual. Si el valor nuevo es igual al de antes, no se ejecuta ningún SQL.
+        // Un error de SQL o de conexión sube tal cual (la transacción ya quedó deshecha) para que la pantalla avise.
+
+        public ResultadoEdicionRapida ActualizarPrecioCosto(int idArticulo, decimal valorAnterior, decimal valorNuevo)
+        {
+            return ActualizarPrecio(CampoEdicionRapida.PrecioCosto, idArticulo, valorAnterior, valorNuevo);
+        }
+
+        public ResultadoEdicionRapida ActualizarPrecioVenta(int idArticulo, decimal valorAnterior, decimal valorNuevo)
+        {
+            return ActualizarPrecio(CampoEdicionRapida.PrecioVenta, idArticulo, valorAnterior, valorNuevo);
+        }
+
+        public ResultadoEdicionRapida ActualizarStock(int idArticulo, int valorAnterior, int valorNuevo)
+        {
+            ExigirId(idArticulo);
+            string error = ReglasEdicionRapida.ErrorDeStock(valorNuevo);
+            if (error != null)
+                throw new ArgumentOutOfRangeException(nameof(valorNuevo), valorNuevo, error);
+
+            if (valorNuevo == valorAnterior)
+                return new ResultadoEdicionRapida(EstadoEdicionRapida.SinCambios, valorAnterior);
+
+            // El stock no va al historial de cambios de precios (igual que en Modificar).
+            const string sql =
+                "SET NOCOUNT ON; SET XACT_ABORT ON; " +
+                "DECLARE @estado int, @actual int; " +
+                "BEGIN TRANSACTION; " +
+                "SELECT @actual = Stock FROM ARTICULOS WITH (UPDLOCK, ROWLOCK) WHERE Id = @id; " +
+                "IF @actual IS NULL SET @estado = 3; " +
+                "ELSE IF @actual <> @anterior SET @estado = 2; " +
+                "ELSE IF @actual = @nuevo SET @estado = 1; " +
+                "ELSE " +
+                "BEGIN " +
+                "UPDATE ARTICULOS SET Stock = @nuevo WHERE Id = @id; " +
+                "SET @actual = @nuevo; SET @estado = 0; " +
+                "END; " +
+                "COMMIT TRANSACTION; " +
+                "SELECT @estado AS Estado, CAST(ISNULL(@actual, 0) AS decimal(19,4)) AS ValorActual;";
+
+            AccesoDATOS datos = new AccesoDATOS();
+            try
+            {
+                datos.SetearConsulta(sql);
+                datos.setearParametro("@id", System.Data.SqlDbType.Int, idArticulo);
+                datos.setearParametro("@anterior", System.Data.SqlDbType.Int, valorAnterior);
+                datos.setearParametro("@nuevo", System.Data.SqlDbType.Int, valorNuevo);
+                return LeerResultadoEdicion(datos);
+            }
+            finally
+            {
+                datos.CerrarConexion();
+            }
+        }
+
+        private ResultadoEdicionRapida ActualizarPrecio(CampoEdicionRapida campo, int idArticulo, decimal valorAnterior, decimal valorNuevo)
+        {
+            ExigirId(idArticulo);
+            valorNuevo = ReglasEdicionRapida.RedondearPrecio(valorNuevo);
+            string error = ReglasEdicionRapida.ErrorDePrecio(valorNuevo);
+            if (error != null)
+                throw new ArgumentOutOfRangeException(nameof(valorNuevo), valorNuevo, error);
+
+            // La base guarda money (hasta 4 decimales) y la grilla muestra 2: se compara siempre redondeado a 2.
+            if (valorNuevo == ReglasEdicionRapida.RedondearPrecio(valorAnterior))
+                return new ResultadoEdicionRapida(EstadoEdicionRapida.SinCambios, valorAnterior);
+
+            // Nombre de columna elegido de una lista fija (nunca viene de lo que escribe el usuario).
+            bool esCosto = campo == CampoEdicionRapida.PrecioCosto;
+            string columna = esCosto ? "PrecioCosto" : "Precio";
+
+            // Todo en una transacción. Igual que Modificar: el cambio de precio queda en el historial de cambios de precios
+            // (TipoAjuste MODIFICACION, con lo de antes y lo de después), así aparece en "Último cambio de precios" y se
+            // puede deshacer. Si la base todavía no tiene las tablas del historial, solo se guarda el artículo.
+            string sql =
+                "SET NOCOUNT ON; SET XACT_ABORT ON; " +
+                "DECLARE @estado int, @actual decimal(19,4), @precioAntes decimal(18,2), @costoAntes decimal(18,2), " +
+                "@codigo varchar(50), @nombre varchar(100), @idAjuste int; " +
+                "BEGIN TRANSACTION; " +
+                "SELECT @actual = ISNULL(" + columna + ", 0), @precioAntes = ISNULL(Precio, 0), @costoAntes = ISNULL(PrecioCosto, 0), " +
+                "@codigo = Codigo, @nombre = Nombre " +
+                "FROM ARTICULOS WITH (UPDLOCK, ROWLOCK) WHERE Id = @id; " +
+                "IF @actual IS NULL SET @estado = 3; " +
+                "ELSE IF ROUND(@actual, 2) <> ROUND(@anterior, 2) SET @estado = 2; " +
+                "ELSE IF ROUND(@actual, 2) = @nuevo SET @estado = 1; " +
+                "ELSE " +
+                "BEGIN " +
+                "UPDATE ARTICULOS SET " + columna + " = @nuevo WHERE Id = @id; " +
+                "IF OBJECT_ID(N'dbo.AJUSTES_PRECIOS', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.AJUSTES_PRECIOS_DETALLE', N'U') IS NOT NULL " +
+                "BEGIN " +
+                "INSERT INTO AJUSTES_PRECIOS (Usuario, Alcance, TipoAjuste, Valor, Excepciones) " +
+                "VALUES (@usuario, LEFT(N'Producto: ' + ISNULL(@codigo, '') + N' - ' + ISNULL(@nombre, ''), 200), @tipoAjuste, 0, NULL); " +
+                "SET @idAjuste = SCOPE_IDENTITY(); " +
+                "INSERT INTO AJUSTES_PRECIOS_DETALLE (IdAjuste, IdArticulo, Codigo, Nombre, CostoAntes, CostoDespues, PrecioAntes, PrecioDespues) " +
+                "VALUES (@idAjuste, @id, @codigo, @nombre, @costoAntes, " +
+                (esCosto ? "@nuevo" : "@costoAntes") + ", @precioAntes, " + (esCosto ? "@precioAntes" : "@nuevo") + "); " +
+                "END; " +
+                "SET @actual = @nuevo; SET @estado = 0; " +
+                "END; " +
+                "COMMIT TRANSACTION; " +
+                "SELECT @estado AS Estado, ISNULL(@actual, 0) AS ValorActual;";
+
+            AccesoDATOS datos = new AccesoDATOS();
+            try
+            {
+                datos.SetearConsulta(sql);
+                datos.setearParametro("@id", System.Data.SqlDbType.Int, idArticulo);
+                ParametroImporte(datos, "@anterior", valorAnterior);
+                ParametroImporte(datos, "@nuevo", valorNuevo);
+                datos.setearParametro("@usuario", System.Data.SqlDbType.NVarChar, Environment.UserName).Size = 100;
+                datos.setearParametro("@tipoAjuste", System.Data.SqlDbType.VarChar, TipoAjusteModificacion).Size = 20;
+                return LeerResultadoEdicion(datos);
+            }
+            finally
+            {
+                datos.CerrarConexion();
+            }
+        }
+
+        // decimal(19,4): alcanza para todo lo que guarda una columna money sin perder decimales.
+        private static void ParametroImporte(AccesoDATOS datos, string nombre, decimal valor)
+        {
+            SqlParameter parametro = datos.setearParametro(nombre, System.Data.SqlDbType.Decimal, valor);
+            parametro.Precision = 19;
+            parametro.Scale = 4;
+        }
+
+        private static ResultadoEdicionRapida LeerResultadoEdicion(AccesoDATOS datos)
+        {
+            datos.EjecutarLectura();
+            if (!datos.Lector.Read())
+                throw new InvalidOperationException("La base no devolvió el resultado de la actualización.");
+
+            int estado = Convert.ToInt32(datos.Lector["Estado"]);
+            decimal actual = Convert.ToDecimal(datos.Lector["ValorActual"]);
+
+            switch (estado)
+            {
+                case 0: return new ResultadoEdicionRapida(EstadoEdicionRapida.Guardado, actual);
+                case 1: return new ResultadoEdicionRapida(EstadoEdicionRapida.SinCambios, actual);
+                case 2: return new ResultadoEdicionRapida(EstadoEdicionRapida.CambiadoEnOtraPantalla, actual);
+                case 3: return new ResultadoEdicionRapida(EstadoEdicionRapida.NoExiste, 0m);
+                default: throw new InvalidOperationException("Resultado desconocido de la actualización: " + estado);
+            }
+        }
+
+        private static void ExigirId(int idArticulo)
+        {
+            if (idArticulo <= 0)
+                throw new ArgumentOutOfRangeException(nameof(idArticulo), idArticulo, "El artículo no tiene un Id válido.");
+        }
+
         // Los precios se guardan siempre con 2 decimales (la columna es money y admitía 4).
         private static decimal ADosDecimales(decimal valor)
         {
