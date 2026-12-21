@@ -110,6 +110,10 @@
     <Compile Include="Cambiar Precio Por Marca.Designer.cs">
       <DependentUpon>Cambiar Precio Por Marca.cs</DependentUpon>
     </Compile>
+    <Compile Include="Cambiar Precio Por Marca.VistaPrevia.cs">
+      <DependentUpon>Cambiar Precio Por Marca.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="CargarProveedor.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -149,6 +153,10 @@
     <Compile Include="Form1.cs">
       <SubType>Form</SubType>
     </Compile>
+    <Compile Include="Form1.EdicionEnGrilla.cs">
+      <DependentUpon>Form1.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="Form1.Designer.cs">
       <DependentUpon>Form1.cs</DependentUpon>
     </Compile>
@@ -169,6 +177,7 @@
     <Compile Include="Diseno\ItemMenu.cs">
       <SubType>Component</SubType>
     </Compile>
+    <Compile Include="Diseno\NavegadorDeZonas.cs" />
     <Compile Include="Diseno\TarjetaPanel.cs">
       <SubType>Component</SubType>
     </Compile>
@@ -235,6 +244,21 @@
     </Compile>
     <Compile Include="Informes\ImpresionInformeArticulos.cs" />
     <Compile Include="Informes\FirmaResponsable.cs" />
+    <Compile Include="Informes\ImpresionInformeCaja.cs" />
+    <Compile Include="Caja\ControladorTurno.cs" />
+    <Compile Include="Caja\SelectorCajero.cs" />
+    <Compile Include="Caja\ImpresionCierreCaja.cs" />
+    <Compile Include="Caja\EmpleadosForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Caja\ElegirCajeroForm.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="FormularioPrincipal.Turno.cs">
+      <DependentUpon>FormularioPrincipal.cs</DependentUpon>
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="Infraestructura\EdicionRapidaArticulo.cs" />
     <Compile Include="Infraestructura\InstanciaUnica.cs" />
     <Compile Include="Infraestructura\LectorNumerico.cs" />
     <Compile Include="Infraestructura\ManejadorErrores.cs" />

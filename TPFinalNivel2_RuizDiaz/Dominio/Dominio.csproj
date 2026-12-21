@@ -56,6 +56,7 @@
     <Compile Include="DetalleCobroDeuda.cs" />
     <Compile Include="DetalleVentaFiada.cs" />
     <Compile Include="DetalleFiado.cs" />
+    <Compile Include="Empleado.cs" />
     <Compile Include="EstadoImpresora.cs" />
     <Compile Include="InformeCaja.cs" />
     <Compile Include="Marca.cs" />
@@ -69,6 +70,7 @@
     <Compile Include="Proveedor.cs" />
     <Compile Include="ResultadoImpresion.cs" />
     <Compile Include="TICKET.cs" />
+    <Compile Include="TurnoCaja.cs" />
     <Compile Include="TotalPorFecha.cs" />
     <Compile Include="VentaDetalle.cs" />
     <Compile Include="Ventas.cs" />

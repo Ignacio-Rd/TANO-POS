@@ -29,6 +29,12 @@ namespace TPFinalNivel2_RuizDiaz
         private bool _actualizando;
         private string _ultimoError;
 
+        // Navegación con ← / → entre barra lateral, accesos rápidos y turno de caja.
+        private NavegadorDeZonas _navegador;
+        private ItemMenu _ultimoItemMenu;     // último ítem del menú que tuvo el foco (al volver a la barra se retoma ahí)
+        private BotonPlano _primerAcceso;
+        private TarjetaPanel _tarjetaAccesos, _tarjetaTurno;
+
         private void ConstruirInterfaz()
         {
             SuspendLayout();
@@ -40,8 +46,11 @@ namespace TPFinalNivel2_RuizDiaz
             zonaPrincipal.Controls.Add(ConstruirTablero());
             zonaPrincipal.Controls.Add(ConstruirEncabezado());
 
+            Panel barraLateral = ConstruirBarraLateral();
             Controls.Add(zonaPrincipal);
-            Controls.Add(ConstruirBarraLateral());
+            Controls.Add(barraLateral);
+
+            ConfigurarNavegacionPorZonas(barraLateral);
 
             // Relojes y actualización automática del tablero
             _timerReloj = new System.Windows.Forms.Timer { Interval = 15000 };
@@ -57,6 +66,7 @@ namespace TPFinalNivel2_RuizDiaz
                 if (_primerItem != null)
                     _primerItem.Focus();        // Enter ya abre "Nueva venta"
                 var tarea = ActualizarIndicadoresAsync();
+                var turno = CargarTurnoAsync();
             };
 
             Disposed += (s, e) =>
@@ -90,7 +100,7 @@ namespace TPFinalNivel2_RuizDiaz
             _primerItem = AgregarItem(menu, "Nueva venta", "\uE7BF", "F1", Keys.F1, AbrirVenta, ref fila);
 
             AgregarGrupo(menu, "CAJA", ref fila);
-            AgregarItem(menu, "Cierre de caja", "\uE8EF", "F2", Keys.F2, AbrirCierreDeCaja, ref fila);
+            AgregarItem(menu, "Ver informe de fondos", "\uE8EF", "F2", Keys.F2, AbrirInformeDeFondos, ref fila);
             AgregarItem(menu, "Gastos varios", "\uE8F9", "F3", Keys.F3, AbrirGastosVarios, ref fila);
             AgregarItem(menu, "Métodos de pago", "\uE8C7", "F4", Keys.F4, AbrirMetodosDePago, ref fila);
 
@@ -176,6 +186,7 @@ namespace TPFinalNivel2_RuizDiaz
         {
             var item = new ItemMenu { Text = texto, Icono = icono, Atajo = atajo, Dock = DockStyle.Fill };
             item.Activado += (s, e) => accion();
+            item.Enter += (s, e) => _ultimoItemMenu = item;
 
             if (tecla.HasValue)
                 _atajos[tecla.Value] = accion;
@@ -326,9 +337,8 @@ namespace TPFinalNivel2_RuizDiaz
                 BackColor = Color.White
             };
 
-            // De derecha a izquierda: usuario, fecha y hora, estado de caja.
-            Label etiquetaUsuario;
-            chips.Controls.Add(CrearChip("USUARIO", Environment.UserName, 170, out etiquetaUsuario));
+            // De derecha a izquierda: cajeros del turno, fecha y hora, efectivo del día.
+            chips.Controls.Add(CrearChip("CAJERO/S", "--", 170, out _lblCajeroEncabezado));
             chips.Controls.Add(CrearChip("FECHA Y HORA", "--", 170, out _lblReloj));
             chips.Controls.Add(CrearChip("EFECTIVO NETO HOY", "--", 200, out _lblEfectivoEncabezado));
 
@@ -405,13 +415,13 @@ namespace TPFinalNivel2_RuizDiaz
             rejilla.Controls.Add(CrearKpi("Medios digitales", out _lblDigital, out _lblDigitalDetalle), 2, 0);
             rejilla.Controls.Add(CrearKpi("Deuda de clientes", out _lblDeuda, out _lblDeudaDetalle), 3, 0);
 
-            TarjetaPanel accesos = ConstruirAccesosRapidos();
-            rejilla.Controls.Add(accesos, 0, 1);
-            rejilla.SetColumnSpan(accesos, 2);
+            _tarjetaAccesos = ConstruirAccesosRapidos();
+            rejilla.Controls.Add(_tarjetaAccesos, 0, 1);
+            rejilla.SetColumnSpan(_tarjetaAccesos, 2);
 
-            TarjetaPanel atajos = ConstruirAtajos();
-            rejilla.Controls.Add(atajos, 2, 1);
-            rejilla.SetColumnSpan(atajos, 2);
+            _tarjetaTurno = ConstruirTarjetaTurno();
+            rejilla.Controls.Add(_tarjetaTurno, 2, 1);
+            rejilla.SetColumnSpan(_tarjetaTurno, 2);
 
             contenido.Controls.Add(rejilla);
             return contenido;
@@ -481,16 +491,32 @@ namespace TPFinalNivel2_RuizDiaz
             };
             pila.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-            AgregarAcceso(pila, "Nueva venta", "F1", VarianteBoton.Primario, AbrirVenta);
-            AgregarAcceso(pila, "Cierre de caja", "F2", VarianteBoton.Secundario, AbrirCierreDeCaja);
+            _primerAcceso = AgregarAcceso(pila, "Nueva venta", "F1", VarianteBoton.Primario, AbrirVenta);
+            AgregarAcceso(pila, "Ver informe de fondos", "F2", VarianteBoton.Secundario, AbrirInformeDeFondos);
             AgregarAcceso(pila, "Fiados", "F5", VarianteBoton.Secundario, AbrirDeudores);
             AgregarAcceso(pila, "Ingreso de mercadería", "F7", VarianteBoton.Secundario, AbrirIngresoDeMercaderia);
+
+            // Resumen del teclado (la tarjeta "Teclado" dejó su lugar al turno de caja).
+            var teclado = new Label
+            {
+                Text = "F1–F12 módulos  ·  Ctrl+P impresora  ·  Ctrl+E empleados",
+                Font = Tema.Fuente(8.5f),
+                ForeColor = Tema.TextoSuave,
+                Dock = DockStyle.Fill,
+                Height = 20,
+                AutoEllipsis = true,
+                TextAlign = ContentAlignment.MiddleLeft,
+                BackColor = Color.Transparent,
+                Margin = Padding.Empty
+            };
+            pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            pila.Controls.Add(teclado, 0, pila.RowStyles.Count - 1);
 
             tarjeta.Controls.Add(pila);
             return tarjeta;
         }
 
-        private static void AgregarAcceso(TableLayoutPanel pila, string texto, string atajo, VarianteBoton variante, Action accion)
+        private static BotonPlano AgregarAcceso(TableLayoutPanel pila, string texto, string atajo, VarianteBoton variante, Action accion)
         {
             var boton = new BotonPlano
             {
@@ -498,83 +524,37 @@ namespace TPFinalNivel2_RuizDiaz
                 Atajo = atajo,
                 Variante = variante,
                 Dock = DockStyle.Fill,
-                Height = 50,
-                Margin = new Padding(0, 0, 0, 10),
+                Height = 44,
+                Margin = new Padding(0, 0, 0, 8),
                 Font = Tema.Fuente(11f, true)
             };
             boton.Click += (s, e) => accion();
 
             pila.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             pila.Controls.Add(boton, 0, pila.RowStyles.Count - 1);
+            return boton;
         }
 
-        private TarjetaPanel ConstruirAtajos()
+        // ================= Navegación con ← / → =================
+
+        // Ciclo horizontal: barra lateral → accesos rápidos → turno de caja → barra lateral (← al revés).
+        // Al entrar en cada zona se enfoca siempre lo mismo, si está habilitado:
+        //   - barra lateral: el último ítem del menú que se usó, o "Nueva venta" (nunca "Salir" del pie);
+        //   - accesos rápidos: "Nueva venta";
+        //   - turno de caja: el desplegable de cajero; si no se puede (cerrando / imprimiendo), el primer botón habilitado.
+        private void ConfigurarNavegacionPorZonas(Panel barraLateral)
         {
-            var tarjeta = new TarjetaPanel
-            {
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 0, 16, 16),
-                Titulo = "Teclado"
-            };
-
-            var lista = new TableLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                ColumnCount = 2,
-                BackColor = Color.Transparent
-            };
-            lista.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 112));
-            lista.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-
-            AgregarAtajo(lista, "F1 – F12", "Abrir un módulo del menú");
-            AgregarAtajo(lista, "↑  ↓  Enter", "Moverse por el menú y abrir");
-            AgregarAtajo(lista, "Ctrl+P", "Configurar la impresora");
-            AgregarAtajo(lista, "En ventas:", "");
-            AgregarAtajo(lista, "Enter", "Agregar artículo (vacío = cobrar)");
-            AgregarAtajo(lista, "5 *", "Cantidad antes del código");
-            AgregarAtajo(lista, "↑ ↓   Supr", "Elegir y quitar un artículo");
-            AgregarAtajo(lista, "←  →", "Cambiar la forma de pago");
-            AgregarAtajo(lista, "F2 al cobrar", "Pago mixto (varios medios)");
-            AgregarAtajo(lista, "Ctrl+M", "Modificar un artículo");
-            AgregarAtajo(lista, "Ctrl+F   Esc", "Fiados   /   salir de la venta");
-
-            tarjeta.Controls.Add(lista);
-            return tarjeta;
+            _navegador = new NavegadorDeZonas(
+                new ZonaDeFoco("Barra lateral", barraLateral, () => new Control[] { _ultimoItemMenu, _primerItem }),
+                new ZonaDeFoco("Accesos rápidos", _tarjetaAccesos, () => new Control[] { _primerAcceso }),
+                new ZonaDeFoco("Turno de caja", _tarjetaTurno, () => new Control[] { _cmbCajero, _btnSumarCajero, _btnCerrarCaja }));
         }
 
-        private static void AgregarAtajo(TableLayoutPanel lista, string tecla, string descripcion)
+        // El control que recibe la tecla. En el ComboBox editable el foco lo tiene su cuadro de texto interno:
+        // FromChildHandle sube hasta el ComboBox.
+        private Control ControlConFoco(ref Message msg)
         {
-            bool esTitulo = descripcion.Length == 0;
-
-            var etiquetaTecla = new Label
-            {
-                Text = tecla,
-                Font = esTitulo ? Tema.Fuente(9f, true) : Tema.Fuente(9.5f, true),
-                ForeColor = esTitulo ? Tema.TextoSuave : Tema.SeleccionTexto,
-                AutoSize = false,
-                Height = esTitulo ? 30 : 26,
-                Dock = DockStyle.Fill,
-                TextAlign = esTitulo ? ContentAlignment.BottomLeft : ContentAlignment.MiddleLeft,
-                BackColor = Color.Transparent
-            };
-            var etiquetaDescripcion = new Label
-            {
-                Text = descripcion,
-                Font = Tema.Fuente(9.5f),
-                ForeColor = Tema.Texto,
-                AutoSize = false,
-                Height = 26,
-                Dock = DockStyle.Fill,
-                TextAlign = ContentAlignment.MiddleLeft,
-                BackColor = Color.Transparent
-            };
-
-            int fila = lista.RowStyles.Count;
-            lista.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            lista.Controls.Add(etiquetaTecla, 0, fila);
-            lista.Controls.Add(etiquetaDescripcion, 1, fila);
+            return Control.FromChildHandle(msg.HWnd) ?? ActiveControl;
         }
 
         // ================= Datos =================
@@ -614,8 +594,9 @@ namespace TPFinalNivel2_RuizDiaz
                                             + "gastos " + informe.TotalGastosVarios.ToString("C")
                                             + " · proveedores " + informe.TotalPagosProveedores.ToString("C");
 
-                _lblEfectivo.Text = informe.EfectivoNetoConFondo.ToString("C");
-                _lblEfectivoDetalle.Text = "Incluye fondo inicial: " + informe.FondoInicialEfectivo.ToString("C") + Environment.NewLine + "Ventas y cobros menos salidas";
+                // Sin fondo inicial: solo lo que se movió hoy en efectivo.
+                _lblEfectivo.Text = informe.EfectivoVentas.ToString("C");
+                _lblEfectivoDetalle.Text = "Ventas y cobros en efectivo" + Environment.NewLine + "menos gastos y proveedores";
 
                 _lblDigital.Text = digital.ToString("C");
                 _lblDigitalDetalle.Text = informe.DesgloseMetodos.Count == 0
@@ -626,7 +607,7 @@ namespace TPFinalNivel2_RuizDiaz
                 _lblDeudaDetalle.Text = "Fiado hoy: " + informe.VentasFiadasNuevas.ToString("C")
                                         + Environment.NewLine + "Cobrado hoy: " + informe.CobroDeudores.ToString("C");
 
-                _lblEfectivoEncabezado.Text = informe.EfectivoNetoConFondo.ToString("C");
+                _lblEfectivoEncabezado.Text = informe.EfectivoVentas.ToString("C");
                 _ultimoError = null;
             }
             catch (Exception ex)

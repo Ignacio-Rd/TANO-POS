@@ -23,11 +23,9 @@ namespace Dominio
         public decimal EfectivoTotalReal => EfectivoVentas;
         public List<MetodoResumen> DesgloseMetodos { get; set; } = new List<MetodoResumen>();
         public decimal GastosVariosEfectivo { get; set; }  // Gastos varios pagados en efectivo
-        public decimal FondoInicialEfectivo { get; set; }
 
-        // Efectivo que debería haber en caja: el fondo con el que se arrancó más el movimiento neto del período.
-        // (TotalGeneralRecaudado sigue sin incluir el fondo: lo recaudado es solo lo que entró por ventas y cobros.)
-        public decimal EfectivoNetoConFondo => FondoInicialEfectivo + EfectivoVentas;
+        // El informe NO usa el fondo inicial de los métodos de pago (columna fondo_inicial): el efectivo y los totales
+        // muestran solo lo que se movió en el período (entradas menos salidas).
 
 
         // Gastos varios y pagos a proveedores de TODOS los medios (efectivo y digitales): es lo que ya viene descontado
@@ -58,7 +56,6 @@ namespace Dominio
         public decimal Total { get; set; }
         public decimal GastosVarios { get; set; }       // Gastos varios con este método
         public decimal PagosProveedores { get; set; }   // Pagos proveedores con este método
-        public decimal FondoInicial { get; set; }       // fondo_inicial de metodos_de_pago
     }
 }
    

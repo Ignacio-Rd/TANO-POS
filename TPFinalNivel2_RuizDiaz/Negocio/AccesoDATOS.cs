@@ -186,6 +186,15 @@ namespace Negocios
 
         }
 
+        // Parámetro con el tipo de SQL Server explícito (sin que AddWithValue lo adivine a partir del valor de .NET).
+        // Devuelve el parámetro para poder fijarle Precision / Scale / Size.
+        public SqlParameter setearParametro(string nombre, SqlDbType tipo, object valor)
+        {
+            SqlParameter parametro = comando.Parameters.Add(nombre, tipo);
+            parametro.Value = valor ?? DBNull.Value;
+            return parametro;
+        }
+
         public void CerrarConexion()
         {
             if (lector != null)

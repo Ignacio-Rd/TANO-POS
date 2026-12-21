@@ -14,75 +14,83 @@ namespace Negocios
 {
     public class ArticuloNegocio
     {
+        // Lo que se muestra en lugar de la marca o el rubro cuando el artículo no tiene.
+        public const string SinMarca = "(sin marca)";
+        public const string SinRubro = "(sin rubro)";
+
+        // Todas las lecturas de artículos con su marca y rubro salen de acá. Va con LEFT JOIN: con el JOIN de antes,
+        // un artículo sin marca o sin rubro (cargado por fuera del programa o de una base vieja) no aparecía en
+        // Artículos, la caja no lo encontraba al escanearlo y el alta dejaba repetir su código.
+        // Si a una consulta se le agrega filtro, las columnas van con alias (A.Codigo, M.Descripcion...).
+        private const string ConsultaArticulos =
+            "SELECT A.Id, A.Codigo, A.Nombre, A.Descripcion, A.ImagenUrl, A.Precio, A.PrecioCosto, A.Stock, " +
+            "A.IdMarca, M.Descripcion AS Marca, A.IdCategoria, C.Descripcion AS Tipo " +
+            "FROM ARTICULOS A LEFT JOIN MARCAS M ON A.IdMarca = M.Id LEFT JOIN CATEGORIAS C ON A.IdCategoria = C.Id";
+
+        // Una fila de ConsultaArticulos. Los NULL no rompen la lectura: texto vacío, precio 0,
+        // y marca/rubro con Id 0 y "(sin marca)" / "(sin rubro)" (en Modificar obliga a elegir uno).
+        private static Articulos LeerArticulo(SqlDataReader lector, bool redondearPrecios)
+        {
+            decimal precio = lector["Precio"] is DBNull ? 0m : Convert.ToDecimal(lector["Precio"]);
+            decimal costo = lector["PrecioCosto"] is DBNull ? 0m : Convert.ToDecimal(lector["PrecioCosto"]);
+            if (redondearPrecios)
+            {
+                precio = Math.Round(precio, 2, MidpointRounding.AwayFromZero);
+                costo = Math.Round(costo, 2, MidpointRounding.AwayFromZero);
+            }
+
+            return new Articulos
+            {
+                Id = (int)lector["Id"],
+                codigo = lector["Codigo"] as string ?? string.Empty,
+                Nombre = lector["Nombre"] as string ?? string.Empty,
+                Descripcion = lector["Descripcion"] as string ?? string.Empty,
+                URL = lector["ImagenUrl"] as string,
+                Precio = precio,
+                PrecioCosto = costo,
+                Stock = (int)lector["Stock"],
+                Marca = lector["Marca"] is DBNull
+                    ? new Marca { Id = 0, Descripcion = SinMarca }
+                    : new Marca { Id = (int)lector["IdMarca"], Descripcion = (string)lector["Marca"] },
+                Categoria = lector["Tipo"] is DBNull
+                    ? new categoria { Id = 0, Descripcion = SinRubro }
+                    : new categoria { Id = (int)lector["IdCategoria"], Descripcion = (string)lector["Tipo"] }
+            };
+        }
+
+        // ConsultaArticulos + condición (con parámetros) + orden; devuelve todas las filas.
+        private static List<Articulos> LeerArticulos(string condicion, string orden, bool redondearPrecios,
+                                                     params KeyValuePair<string, object>[] parametros)
+        {
+            var lista = new List<Articulos>();
+            AccesoDATOS datos = new AccesoDATOS();
+            try
+            {
+                datos.SetearConsulta(ConsultaArticulos +
+                                     (string.IsNullOrEmpty(condicion) ? "" : " WHERE " + condicion) +
+                                     (string.IsNullOrEmpty(orden) ? "" : " ORDER BY " + orden));
+                foreach (var p in parametros)
+                    datos.setearParametro(p.Key, p.Value);
+                datos.EjecutarLectura();
+
+                while (datos.Lector.Read())
+                    lista.Add(LeerArticulo(datos.Lector, redondearPrecios));
+                return lista;
+            }
+            finally
+            {
+                datos.CerrarConexion();
+            }
+        }
+
+        private static KeyValuePair<string, object> Parametro(string nombre, object valor)
+        {
+            return new KeyValuePair<string, object>(nombre, valor ?? DBNull.Value);
+        }
 
         public List<Articulos> listar()
         {
-            List<Articulos> lista = new List<Articulos>();
-            SqlConnection conexion = new SqlConnection();
-            SqlCommand comando = new SqlCommand();
-            SqlDataReader lector;
-
-
-            try
-            {
-                conexion.ConnectionString = ConexionConfig.Cadena;
-                comando.CommandType = System.Data.CommandType.Text;
-                comando.CommandText = "select Codigo, Nombre, A.Descripcion Descripcion, ImagenUrl, Precio, PrecioCosto, " +
-                    "C.Descripcion Tipo, M.Descripcion Marca, A.IdMarca, A.IdCategoria, A.Id IdArticulo, Stock from ARTICULOS A, CATEGORIAS C, MARCAS M where IdMarca = M.Id and IdCategoria = C.Id ORDER BY A.Nombre ASC";
-                comando.Connection = conexion;
-
-                conexion.Open();
-                lector = comando.ExecuteReader();
-
-                while (lector.Read())
-                {
-
-
-                    Articulos aux = new Articulos();
-                    aux.Id = (int)lector["IdArticulo"];
-                    aux.codigo = (string)lector["Codigo"];
-                    aux.Nombre = (string)lector["Nombre"];
-                    aux.Descripcion = (string)lector["Descripcion"];
-
-
-                    if (!(lector["ImagenUrl"] is DBNull))
-                    {
-                        aux.URL = (string)lector["ImagenUrl"];
-                    }
-
-                    aux.Precio = Math.Round(lector.GetDecimal(4), 2, MidpointRounding.AwayFromZero);
-                    aux.PrecioCosto = Math.Round(lector.GetDecimal(5), 2, MidpointRounding.AwayFromZero);
-                    aux.Categoria = new categoria();
-                    aux.Categoria.Descripcion = (string)lector["Tipo"];
-                    aux.Categoria.Id = (int)lector["IdCategoria"];
-                    aux.Marca = new Marca();
-                    aux.Marca.Descripcion = (string)lector["Marca"];
-                    aux.Marca.Id = (int)lector["IdMarca"];
-                    aux.Stock = (int)lector["Stock"];
-
-
-                    lista.Add(aux);
-
-
-                }
-
-                conexion.Close();
-
-                return lista;
-
-
-
-
-            }
-            catch (Exception)
-            {
-
-                throw;
-            }
-
-
-
-
+            return LeerArticulos(null, "A.Nombre ASC", true);
         }
 
         // Un artículo con TODOS sus datos (marca y rubro con su id), listo para abrir en la pantalla de modificación.
@@ -103,38 +111,7 @@ namespace Negocios
 
         private Articulos LeerArticuloCompleto(string condicion, object valor)
         {
-            AccesoDATOS datos = new AccesoDATOS();
-            try
-            {
-                datos.SetearConsulta(
-                    "SELECT A.Id, A.Codigo, A.Nombre, A.Descripcion, A.ImagenUrl, A.Precio, A.PrecioCosto, A.Stock, " +
-                    "A.IdMarca, M.Descripcion AS Marca, A.IdCategoria, C.Descripcion AS Tipo " +
-                    "FROM ARTICULOS A INNER JOIN MARCAS M ON A.IdMarca = M.Id INNER JOIN CATEGORIAS C ON A.IdCategoria = C.Id " +
-                    "WHERE " + condicion);
-                datos.setearParametro("@valor", valor);
-                datos.EjecutarLectura();
-
-                if (!datos.Lector.Read())
-                    return null;
-
-                Articulos articulo = new Articulos();
-                articulo.Id = (int)datos.Lector["Id"];
-                articulo.codigo = (string)datos.Lector["Codigo"];
-                articulo.Nombre = (string)datos.Lector["Nombre"];
-                articulo.Descripcion = datos.Lector["Descripcion"] as string ?? string.Empty;
-                if (!(datos.Lector["ImagenUrl"] is DBNull))
-                    articulo.URL = (string)datos.Lector["ImagenUrl"];
-                articulo.Precio = Math.Round(Convert.ToDecimal(datos.Lector["Precio"]), 2, MidpointRounding.AwayFromZero);
-                articulo.PrecioCosto = Math.Round(Convert.ToDecimal(datos.Lector["PrecioCosto"]), 2, MidpointRounding.AwayFromZero);
-                articulo.Stock = (int)datos.Lector["Stock"];
-                articulo.Marca = new Marca { Id = (int)datos.Lector["IdMarca"], Descripcion = (string)datos.Lector["Marca"] };
-                articulo.Categoria = new categoria { Id = (int)datos.Lector["IdCategoria"], Descripcion = (string)datos.Lector["Tipo"] };
-                return articulo;
-            }
-            finally
-            {
-                datos.CerrarConexion();
-            }
+            return LeerArticulos(condicion, null, true, Parametro("@valor", valor)).FirstOrDefault();
         }
 
         public decimal ObtenerPrecioPorId(int id)
@@ -379,6 +356,161 @@ namespace Negocios
             catch (Exception) { throw; }
         }
 
+        // ---------- Edición rápida desde la grilla de Artículos ----------
+        // Cambian UNA sola columna del artículo (filtrando por su Id). valorAnterior es lo que mostraba la grilla: si en la
+        // base ya hay otra cosa (una venta descontó stock, otra pantalla cambió el precio) no se pisa nada y se devuelve
+        // CambiadoEnOtraPantalla con el valor actual. Si el valor nuevo es igual al de antes, no se ejecuta ningún SQL.
+        // Un error de SQL o de conexión sube tal cual (la transacción ya quedó deshecha) para que la pantalla avise.
+
+        public ResultadoEdicionRapida ActualizarPrecioCosto(int idArticulo, decimal valorAnterior, decimal valorNuevo)
+        {
+            return ActualizarPrecio(CampoEdicionRapida.PrecioCosto, idArticulo, valorAnterior, valorNuevo);
+        }
+
+        public ResultadoEdicionRapida ActualizarPrecioVenta(int idArticulo, decimal valorAnterior, decimal valorNuevo)
+        {
+            return ActualizarPrecio(CampoEdicionRapida.PrecioVenta, idArticulo, valorAnterior, valorNuevo);
+        }
+
+        public ResultadoEdicionRapida ActualizarStock(int idArticulo, int valorAnterior, int valorNuevo)
+        {
+            ExigirId(idArticulo);
+            string error = ReglasEdicionRapida.ErrorDeStock(valorNuevo);
+            if (error != null)
+                throw new ArgumentOutOfRangeException(nameof(valorNuevo), valorNuevo, error);
+
+            if (valorNuevo == valorAnterior)
+                return new ResultadoEdicionRapida(EstadoEdicionRapida.SinCambios, valorAnterior);
+
+            // El stock no va al historial de cambios de precios (igual que en Modificar).
+            const string sql =
+                "SET NOCOUNT ON; SET XACT_ABORT ON; " +
+                "DECLARE @estado int, @actual int; " +
+                "BEGIN TRANSACTION; " +
+                "SELECT @actual = Stock FROM ARTICULOS WITH (UPDLOCK, ROWLOCK) WHERE Id = @id; " +
+                "IF @actual IS NULL SET @estado = 3; " +
+                "ELSE IF @actual <> @anterior SET @estado = 2; " +
+                "ELSE IF @actual = @nuevo SET @estado = 1; " +
+                "ELSE " +
+                "BEGIN " +
+                "UPDATE ARTICULOS SET Stock = @nuevo WHERE Id = @id; " +
+                "SET @actual = @nuevo; SET @estado = 0; " +
+                "END; " +
+                "COMMIT TRANSACTION; " +
+                "SELECT @estado AS Estado, CAST(ISNULL(@actual, 0) AS decimal(19,4)) AS ValorActual;";
+
+            AccesoDATOS datos = new AccesoDATOS();
+            try
+            {
+                datos.SetearConsulta(sql);
+                datos.setearParametro("@id", System.Data.SqlDbType.Int, idArticulo);
+                datos.setearParametro("@anterior", System.Data.SqlDbType.Int, valorAnterior);
+                datos.setearParametro("@nuevo", System.Data.SqlDbType.Int, valorNuevo);
+                return LeerResultadoEdicion(datos);
+            }
+            finally
+            {
+                datos.CerrarConexion();
+            }
+        }
+
+        private ResultadoEdicionRapida ActualizarPrecio(CampoEdicionRapida campo, int idArticulo, decimal valorAnterior, decimal valorNuevo)
+        {
+            ExigirId(idArticulo);
+            valorNuevo = ReglasEdicionRapida.RedondearPrecio(valorNuevo);
+            string error = ReglasEdicionRapida.ErrorDePrecio(valorNuevo);
+            if (error != null)
+                throw new ArgumentOutOfRangeException(nameof(valorNuevo), valorNuevo, error);
+
+            // La base guarda money (hasta 4 decimales) y la grilla muestra 2: se compara siempre redondeado a 2.
+            if (valorNuevo == ReglasEdicionRapida.RedondearPrecio(valorAnterior))
+                return new ResultadoEdicionRapida(EstadoEdicionRapida.SinCambios, valorAnterior);
+
+            // Nombre de columna elegido de una lista fija (nunca viene de lo que escribe el usuario).
+            bool esCosto = campo == CampoEdicionRapida.PrecioCosto;
+            string columna = esCosto ? "PrecioCosto" : "Precio";
+
+            // Todo en una transacción. Igual que Modificar: el cambio de precio queda en el historial de cambios de precios
+            // (TipoAjuste MODIFICACION, con lo de antes y lo de después), así aparece en "Último cambio de precios" y se
+            // puede deshacer. Si la base todavía no tiene las tablas del historial, solo se guarda el artículo.
+            string sql =
+                "SET NOCOUNT ON; SET XACT_ABORT ON; " +
+                "DECLARE @estado int, @actual decimal(19,4), @precioAntes decimal(18,2), @costoAntes decimal(18,2), " +
+                "@codigo varchar(50), @nombre varchar(100), @idAjuste int; " +
+                "BEGIN TRANSACTION; " +
+                "SELECT @actual = ISNULL(" + columna + ", 0), @precioAntes = ISNULL(Precio, 0), @costoAntes = ISNULL(PrecioCosto, 0), " +
+                "@codigo = Codigo, @nombre = Nombre " +
+                "FROM ARTICULOS WITH (UPDLOCK, ROWLOCK) WHERE Id = @id; " +
+                "IF @actual IS NULL SET @estado = 3; " +
+                "ELSE IF ROUND(@actual, 2) <> ROUND(@anterior, 2) SET @estado = 2; " +
+                "ELSE IF ROUND(@actual, 2) = @nuevo SET @estado = 1; " +
+                "ELSE " +
+                "BEGIN " +
+                "UPDATE ARTICULOS SET " + columna + " = @nuevo WHERE Id = @id; " +
+                "IF OBJECT_ID(N'dbo.AJUSTES_PRECIOS', N'U') IS NOT NULL AND OBJECT_ID(N'dbo.AJUSTES_PRECIOS_DETALLE', N'U') IS NOT NULL " +
+                "BEGIN " +
+                "INSERT INTO AJUSTES_PRECIOS (Usuario, Alcance, TipoAjuste, Valor, Excepciones) " +
+                "VALUES (@usuario, LEFT(N'Producto: ' + ISNULL(@codigo, '') + N' - ' + ISNULL(@nombre, ''), 200), @tipoAjuste, 0, NULL); " +
+                "SET @idAjuste = SCOPE_IDENTITY(); " +
+                "INSERT INTO AJUSTES_PRECIOS_DETALLE (IdAjuste, IdArticulo, Codigo, Nombre, CostoAntes, CostoDespues, PrecioAntes, PrecioDespues) " +
+                "VALUES (@idAjuste, @id, @codigo, @nombre, @costoAntes, " +
+                (esCosto ? "@nuevo" : "@costoAntes") + ", @precioAntes, " + (esCosto ? "@precioAntes" : "@nuevo") + "); " +
+                "END; " +
+                "SET @actual = @nuevo; SET @estado = 0; " +
+                "END; " +
+                "COMMIT TRANSACTION; " +
+                "SELECT @estado AS Estado, ISNULL(@actual, 0) AS ValorActual;";
+
+            AccesoDATOS datos = new AccesoDATOS();
+            try
+            {
+                datos.SetearConsulta(sql);
+                datos.setearParametro("@id", System.Data.SqlDbType.Int, idArticulo);
+                ParametroImporte(datos, "@anterior", valorAnterior);
+                ParametroImporte(datos, "@nuevo", valorNuevo);
+                datos.setearParametro("@usuario", System.Data.SqlDbType.NVarChar, Environment.UserName).Size = 100;
+                datos.setearParametro("@tipoAjuste", System.Data.SqlDbType.VarChar, TipoAjusteModificacion).Size = 20;
+                return LeerResultadoEdicion(datos);
+            }
+            finally
+            {
+                datos.CerrarConexion();
+            }
+        }
+
+        // decimal(19,4): alcanza para todo lo que guarda una columna money sin perder decimales.
+        private static void ParametroImporte(AccesoDATOS datos, string nombre, decimal valor)
+        {
+            SqlParameter parametro = datos.setearParametro(nombre, System.Data.SqlDbType.Decimal, valor);
+            parametro.Precision = 19;
+            parametro.Scale = 4;
+        }
+
+        private static ResultadoEdicionRapida LeerResultadoEdicion(AccesoDATOS datos)
+        {
+            datos.EjecutarLectura();
+            if (!datos.Lector.Read())
+                throw new InvalidOperationException("La base no devolvió el resultado de la actualización.");
+
+            int estado = Convert.ToInt32(datos.Lector["Estado"]);
+            decimal actual = Convert.ToDecimal(datos.Lector["ValorActual"]);
+
+            switch (estado)
+            {
+                case 0: return new ResultadoEdicionRapida(EstadoEdicionRapida.Guardado, actual);
+                case 1: return new ResultadoEdicionRapida(EstadoEdicionRapida.SinCambios, actual);
+                case 2: return new ResultadoEdicionRapida(EstadoEdicionRapida.CambiadoEnOtraPantalla, actual);
+                case 3: return new ResultadoEdicionRapida(EstadoEdicionRapida.NoExiste, 0m);
+                default: throw new InvalidOperationException("Resultado desconocido de la actualización: " + estado);
+            }
+        }
+
+        private static void ExigirId(int idArticulo)
+        {
+            if (idArticulo <= 0)
+                throw new ArgumentOutOfRangeException(nameof(idArticulo), idArticulo, "El artículo no tiene un Id válido.");
+        }
+
         // Los precios se guardan siempre con 2 decimales (la columna es money y admitía 4).
         private static decimal ADosDecimales(decimal valor)
         {
@@ -414,84 +546,24 @@ namespace Negocios
 
             //"Código","Precio","Nombre","Marca","Cateogoria")
 
-            List<Articulos> lista = new List<Articulos>();
-            AccesoDATOS datos = new AccesoDATOS();
-            try
+            // El texto que escribe el usuario NUNCA se pega en el SQL: viaja como parámetro (@filtro).
+            if (campo == "Precio ")
             {
-                string consulta = "select Codigo, Nombre, A.Descripcion Descripcion, ImagenUrl, " +
-                    "Precio, PrecioCosto, C.Descripcion Tipo, M.Descripcion Marca, A.IdMarca, A.IdCategoria, A.Id, Stock from ARTICULOS A, CATEGORIAS C, MARCAS M where IdMarca = M.Id and IdCategoria = C.Id and ";
-
-                // El texto que escribe el usuario NUNCA se pega en el SQL: viaja como parámetro (@filtro).
-                if (campo == "Precio ")
-                {
-                    string operador = criterio == "Mayor a" ? ">" : criterio == "Menor a" ? "<" : "=";
-
-                    consulta += " Precio " + operador + " @filtro";
-                    datos.setearParametro("@filtro", ParsearPrecio(filtro));
-                }
-                else
-                {
-                    string columna = campo == "Código" ? "Codigo"
-                                   : campo == "Nombre" ? "Nombre"
-                                   : campo == "Marca" ? "M.Descripcion"
-                                   : "C.Descripcion";
-
-                    string texto = EscaparLike(filtro);
-                    string patron = criterio == "Comienza con" ? texto + "%"
-                                  : criterio == "Termina con" ? "%" + texto
-                                  : "%" + texto + "%";
-
-                    consulta += columna + " like @filtro";
-                    datos.setearParametro("@filtro", patron);
-                }
-
-                datos.SetearConsulta(consulta);
-                datos.EjecutarLectura();
-
-                while (datos.Lector.Read())
-                {
-
-
-                    Articulos aux = new Articulos();
-                    aux.Id = (int)datos.Lector["Id"];
-                    aux.codigo = (string)datos.Lector["Codigo"];
-                    aux.Nombre = (string)datos.Lector["Nombre"];
-                    aux.Descripcion = (string)datos.Lector["Descripcion"];
-
-
-                    if (!(datos.Lector["ImagenUrl"] is DBNull))
-                    {
-                        aux.URL = (string)datos.Lector["ImagenUrl"];
-                    }
-
-                    aux.Precio = datos.Lector.GetDecimal(4);
-                    aux.PrecioCosto = datos.Lector.GetDecimal(5);
-                    aux.Categoria = new categoria();
-                    aux.Categoria.Descripcion = (string)datos.Lector["Tipo"];
-                    aux.Categoria.Id = (int)datos.Lector["IdCategoria"];
-                    aux.Marca = new Marca();
-                    aux.Marca.Descripcion = (string)datos.Lector["Marca"];
-                    aux.Marca.Id = (int)datos.Lector["IdMarca"];
-                    aux.Stock = (int)datos.Lector["Stock"];
-
-
-                    lista.Add(aux);
-
-
-                }
-
-
-                return lista;
+                string operador = criterio == "Mayor a" ? ">" : criterio == "Menor a" ? "<" : "=";
+                return LeerArticulos("A.Precio " + operador + " @filtro", null, false, Parametro("@filtro", ParsearPrecio(filtro)));
             }
-            catch (Exception)
-            {
 
-                throw;
-            }
-            finally
-            {
-                datos.CerrarConexion();
-            }
+            string columna = campo == "Código" ? "A.Codigo"
+                           : campo == "Nombre" ? "A.Nombre"
+                           : campo == "Marca" ? "M.Descripcion"
+                           : "C.Descripcion";
+
+            string texto = EscaparLike(filtro);
+            string patron = criterio == "Comienza con" ? texto + "%"
+                          : criterio == "Termina con" ? "%" + texto
+                          : "%" + texto + "%";
+
+            return LeerArticulos(columna + " like @filtro", null, false, Parametro("@filtro", patron));
         }
 
         public void Eliminar(int Id)
@@ -516,63 +588,9 @@ namespace Negocios
 
         public List<Articulos> Obtener_Por_Codigo(string codigo, bool esVenta)
         {
-            List<Articulos> lista = new List<Articulos>();
-            AccesoDATOS datos = new AccesoDATOS();
-            Articulos articulos = new Articulos();
-
-            try
-            {
-
-
-
-                datos.SetearConsulta("select Codigo, Nombre, A.Descripcion Descripcion, ImagenUrl, Precio, PrecioCosto, C.Descripcion Tipo, M.Descripcion Marca, A.IdMarca, A.IdCategoria, A.Id, Stock from ARTICULOS A, CATEGORIAS C, MARCAS M where IdMarca = M.Id and IdCategoria = C.Id and A.Codigo = @codigo");
-                datos.setearParametro("@codigo", codigo);
-
-                datos.EjecutarLectura();
-
-                while (datos.Lector.Read())
-                {
-
-
-                    Articulos aux = new Articulos();
-                    aux.Id = (int)datos.Lector["Id"];
-                    aux.codigo = (string)datos.Lector["Codigo"];
-                    aux.Nombre = (string)datos.Lector["Nombre"];
-                    aux.Descripcion = (string)datos.Lector["Descripcion"];
-                    aux.Marca = new Marca();
-                    aux.Marca.Descripcion = (string)datos.Lector["Marca"];
-
-
-
-
-                    if (!(datos.Lector["ImagenUrl"] is DBNull))
-                    {
-                        aux.URL = (string)datos.Lector["ImagenUrl"];
-                    }
-                    aux.Precio = (decimal)datos.Lector["Precio"];
-                    aux.PrecioCosto = (decimal)datos.Lector["PrecioCosto"];
-                    aux.Stock = (int)datos.Lector["Stock"];
-
-
-                    lista.Add(aux);
-
-
-                }
-
-                return lista;
-
-            }
-
-            catch (Exception)
-            {
-
-                throw;
-            }
-
-            finally { datos.CerrarConexion(); }
-
-
-
+            // La caja, el ingreso de mercadería y el cambio de precios buscan por acá: un artículo sin marca o sin rubro
+            // también se encuentra (antes la caja lo daba por inexistente).
+            return LeerArticulos("A.Codigo = @codigo", null, false, Parametro("@codigo", codigo));
         }
 
         // Devuelve false si no había stock suficiente (en ese caso no se descuenta nada y queda registrado en log_errores.txt).
@@ -618,165 +636,20 @@ namespace Negocios
         }
 
         public bool Obtener_Por_Codigo_Altas(string codigo) {
-            try
-            {
-                List<Articulos> lista = new List<Articulos>();
-                AccesoDATOS datos = new AccesoDATOS();
-                Articulos articulos = new Articulos();
-
-
-                datos.SetearConsulta("select Codigo, Nombre, A.Descripcion Descripcion, ImagenUrl, Precio, PrecioCosto, C.Descripcion Tipo, M.Descripcion Marca, A.IdMarca, A.IdCategoria, A.Id, Stock from ARTICULOS A, CATEGORIAS C, MARCAS M where IdMarca = M.Id and IdCategoria = C.Id and A.Codigo = @codigo");
-                datos.setearParametro("@codigo", codigo.Trim());
-                datos.EjecutarLectura();
-
-                while (datos.Lector.Read())
-                {
-
-
-                    Articulos aux = new Articulos();
-                    aux.codigo = (string)datos.Lector["Codigo"];
-                    aux.Nombre = (string)datos.Lector["Nombre"];
-                    aux.Descripcion = (string)datos.Lector["Descripcion"];
-                    aux.Marca = new Marca();
-                    aux.Marca.Descripcion = (string)datos.Lector["Marca"];
-
-
-
-
-                    if (!(datos.Lector["ImagenUrl"] is DBNull))
-                    {
-                        aux.URL = (string)datos.Lector["ImagenUrl"];
-                    }
-
-                    aux.Precio = (decimal)datos.Lector["Precio"];
-                    aux.PrecioCosto = (decimal)datos.Lector["PrecioCosto"];
-                    aux.Stock = (int)datos.Lector["Stock"];
-
-
-                    lista.Add(aux);
-
-
-                }
-
-
-
-                if (lista.Count == 0)
-                {
-                    return false;
-                }
-                else
-                {
-                    return true;
-                }
-
-            }
-
-            catch (Exception)
-            {
-
-                throw;
-            }
-
+            // ¿Ya existe un artículo con ese código? Cuenta también los que no tienen marca o rubro:
+            // antes esos no se veían y el alta dejaba cargar el mismo código dos veces.
+            return LeerArticulos("A.Codigo = @codigo", null, false, Parametro("@codigo", codigo.Trim())).Count > 0;
         }
 
         public List<Articulos> buscarmarca(string Marca)
         {
-            List<Articulos> lista = new List<Articulos>();
-            AccesoDATOS datos = new AccesoDATOS();
-
-            try
-            {
-                // 1. Agregamos los filtros de relación (A.IdCategoria = C.Id y A.IdMarca = M.Id)
-                // 2. Dejamos A.Id sin alias para que coincida con tu mapeo abajo
-                string consulta = "select Codigo, Nombre, A.Descripcion Descripcion, Precio, PrecioCosto, C.Descripcion Tipo, M.Descripcion Marca, A.Id, Stock " +
-                                  "from ARTICULOS A, CATEGORIAS C, MARCAS M " +
-                                  "where A.IdCategoria = C.Id AND A.IdMarca = M.Id AND M.Descripcion = @marca ORDER BY Nombre ASC";
-
-                datos.SetearConsulta(consulta);
-                datos.setearParametro("@marca", Marca);
-                datos.EjecutarLectura();
-
-                while (datos.Lector.Read())
-                {
-                    Articulos aux = new Articulos();
-                    // Ahora "Id" sí existe en el SELECT
-                    aux.Id = (int)datos.Lector["Id"];
-                    aux.codigo = (string)datos.Lector["Codigo"];
-                    aux.Nombre = (string)datos.Lector["Nombre"];
-                    aux.Descripcion = (string)datos.Lector["Descripcion"];
-
-                    aux.Marca = new Marca();
-                    aux.Marca.Descripcion = (string)datos.Lector["Marca"];
-                    aux.Categoria = new categoria();
-                    aux.Categoria.Descripcion = (string)datos.Lector["Tipo"];
-                    
-
-                    aux.Precio = (decimal)datos.Lector["Precio"];
-                    aux.PrecioCosto = (decimal)datos.Lector["PrecioCosto"];
-                    aux.Stock = (int)datos.Lector["Stock"];
-
-
-                    lista.Add(aux);
-                }
-
-                return lista;
-            }
-            catch (Exception)
-            {
-                throw;
-            }
-            finally
-            {
-                datos.CerrarConexion();
-            }
+            return LeerArticulos("M.Descripcion = @marca", "A.Nombre ASC", false, Parametro("@marca", Marca));
         }
 
+        // Trae también los artículos del rubro que no tienen marca.
         public List<Articulos> buscarrubro(string cateogoria)
         {
-            List<Articulos> lista = new List<Articulos>();
-            AccesoDATOS datos = new AccesoDATOS();
-
-            try
-            {
-                string consulta = "select Codigo, Nombre, A.Descripcion Descripcion, Precio, PrecioCosto, C.Descripcion Tipo, M.Descripcion Marca, C.Descripcion Categoria, A.Id, Stock " +
-                  "from ARTICULOS A, CATEGORIAS C, MARCAS M " +
-                  "where A.IdCategoria = C.Id AND A.IdMarca = M.Id AND C.Descripcion = @categoria ORDER BY Nombre ASC";
-
-                datos.SetearConsulta(consulta);
-                datos.setearParametro("categoria", cateogoria);
-                datos.EjecutarLectura();
-
-                while (datos.Lector.Read())
-                {
-                    Articulos aux = new Articulos();
-                    // Ahora "Id" sí existe en el SELECT
-                    aux.Id = (int)datos.Lector["Id"];
-                    aux.codigo = (string)datos.Lector["Codigo"];
-                    aux.Nombre = (string)datos.Lector["Nombre"];
-                    aux.Descripcion = (string)datos.Lector["Descripcion"];
-
-                    aux.Marca = new Marca();
-                    aux.Categoria = new categoria();
-                    aux.Marca.Descripcion = (string)datos.Lector["Marca"];
-                    aux.Categoria.Descripcion = (string)datos.Lector["Categoria"];
-                    aux.Precio = (decimal)datos.Lector["Precio"];
-                    aux.PrecioCosto = (decimal)datos.Lector["PrecioCosto"];
-                    aux.Stock = (int)datos.Lector["Stock"];
-
-
-                    lista.Add(aux);
-                }
-
-                return lista;
-            }
-            catch (Exception)
-            {
-                throw;
-            }
-            finally
-            {
-                datos.CerrarConexion();
-            }
+            return LeerArticulos("C.Descripcion = @categoria", "A.Nombre ASC", false, Parametro("@categoria", cateogoria));
         }
 
         public void AumentarPorCodigo(string codigo, decimal porcentajeOCifra, string tipoAjuste)
