@@ -71,6 +71,7 @@
     <Compile Include="ConexionConfig.cs" />
     <Compile Include="EdicionRapidaArticulo.cs" />
     <Compile Include="EmpleadoNegocio.cs" />
+    <Compile Include="ExclusionesManuales.cs" />
     <Compile Include="ImpresionNeogcio.cs" />
     <Compile Include="InformeArticulosNegocio.cs" />
     <Compile Include="ITurnosCaja.cs" />

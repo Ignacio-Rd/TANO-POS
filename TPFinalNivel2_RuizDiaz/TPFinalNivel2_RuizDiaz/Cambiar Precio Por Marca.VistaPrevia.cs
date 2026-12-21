@@ -21,17 +21,27 @@ namespace TPFinalNivel2_RuizDiaz
     {
         internal static readonly Size TamanoCliente = new Size(1040, 540);
         private const int Margen = 16;
-        private const int AnchoIzquierda = 500;
+        private const int AnchoIzquierda = 476;       // 500 antes de la columna X: la lista ganó ese ancho
         private const int YExcepciones = 392;
         private const int XEntradaExcepciones = 270;
         private const int EsperaAlEscribirMs = 300;
 
+        private const string ColumnaQuitar = "colQuitar";
+        private const string IconoQuitar = "\uE711";          // "Cancel" de Segoe MDL2 Assets (una X fina)
+
         private TarjetaPanel _panelVistaPrevia;
         private DataGridView _dgvVistaPrevia;
         private Label _lblEstadoVistaPrevia;
+        private BotonPlano _btnDeshacerQuitado;
         private System.Windows.Forms.Timer _esperaVistaPrevia;
 
+        // Lo que trae la base para el filtro de la pantalla (sin los quitados a mano: esos se sacan al dibujar,
+        // así "Deshacer" devuelve el producto a su lugar sin volver a consultar).
         private List<FilaVistaPrevia> _filasVistaPrevia = new List<FilaVistaPrevia>();
+        private readonly ExclusionesManuales _exclusiones = new ExclusionesManuales();
+
+        // La consulta de la lista (las pruebas de la pantalla la reemplazan para no depender de la base).
+        private Func<AlcanceAjuste, List<FilaVistaPrevia>> _buscarVistaPrevia = alcance => new AjustePreciosNegocio().VistaPrevia(alcance);
         private string _avisoVistaPrevia;          // "Elegí un rubro", "Buscando…", error: reemplaza al texto normal
         private bool _avisoEsError;
         private int _consultaVistaPrevia;          // descarta respuestas viejas si el usuario siguió escribiendo
@@ -40,6 +50,7 @@ namespace TPFinalNivel2_RuizDiaz
         // Una fila de la grilla: lo de hoy y lo que quedaría (null = sin valor válido o venta sin precio).
         private class FilaGrilla
         {
+            public FilaVistaPrevia Origen { get; set; }
             public string Codigo { get; set; }
             public string Nombre { get; set; }
             public int Stock { get; set; }
@@ -95,21 +106,42 @@ namespace TPFinalNivel2_RuizDiaz
                 Size = new Size(TamanoCliente.Width - x - Margen, TamanoCliente.Height - 2 * Margen)
             };
 
+            // Abajo: el estado de la lista y, a la derecha, "Deshacer" (devuelve el último producto quitado con la X).
+            var pie = new Panel { Name = "PieVistaPrevia", Dock = DockStyle.Bottom, Height = 34, BackColor = Color.Transparent };
+
+            _btnDeshacerQuitado = new BotonPlano
+            {
+                Name = "BtnDeshacerQuitado",
+                Text = "Deshacer",
+                Atajo = "Ctrl+Z",
+                Variante = VarianteBoton.Secundario,
+                Font = Tema.Fuente(9f, true),
+                Dock = DockStyle.Right,
+                Width = 136,
+                Radio = 6,
+                Enabled = false
+            };
+            _btnDeshacerQuitado.Click += (s, e) => DeshacerQuitado();
+            new ToolTip(components).SetToolTip(_btnDeshacerQuitado, "Devuelve a la lista el último producto quitado con la X.");
+
             _lblEstadoVistaPrevia = new Label
             {
                 Name = "LblEstadoVistaPrevia",
-                Dock = DockStyle.Bottom,
-                Height = 24,
+                Dock = DockStyle.Fill,
                 AutoEllipsis = true,
-                TextAlign = ContentAlignment.BottomLeft,
+                TextAlign = ContentAlignment.MiddleLeft,
                 Font = Tema.Fuente(8.5f),
                 ForeColor = Tema.TextoSuave,
                 BackColor = Color.Transparent
             };
 
+            pie.Controls.Add(_lblEstadoVistaPrevia);
+            pie.Controls.Add(_btnDeshacerQuitado);
+            _lblEstadoVistaPrevia.BringToFront();    // el botón se acomoda primero a la derecha, la etiqueta ocupa el resto
+
             _dgvVistaPrevia = CrearGrillaVistaPrevia();
 
-            _panelVistaPrevia.Controls.Add(_lblEstadoVistaPrevia);
+            _panelVistaPrevia.Controls.Add(pie);
             _panelVistaPrevia.Controls.Add(_dgvVistaPrevia);
             _dgvVistaPrevia.BringToFront();          // primero se acomoda la etiqueta de abajo, la grilla ocupa el resto
             Controls.Add(_panelVistaPrevia);
@@ -157,10 +189,53 @@ namespace TPFinalNivel2_RuizDiaz
             grilla.Columns.Add(Columna("Venta", "Venta", 68, "N2"));
             grilla.Columns.Add(Columna("NuevoCosto", "Nuevo costo", 74, "N2"));
             grilla.Columns.Add(Columna("NuevaVenta", "Nueva venta", 74, "N2"));
+            grilla.Columns.Add(ColumnaQuitarDeLaLista());
 
             grilla.CellFormatting += GrillaVistaPrevia_CellFormatting;
             grilla.CellToolTipTextNeeded += GrillaVistaPrevia_CellToolTipTextNeeded;
+            grilla.CellClick += GrillaVistaPrevia_CellClick;
+            grilla.CellMouseEnter += (s, e) => grilla.Cursor = EsColumnaQuitar(e.ColumnIndex) && e.RowIndex >= 0 ? Cursors.Hand : Cursors.Default;
+            grilla.MouseLeave += (s, e) => grilla.Cursor = Cursors.Default;
             return grilla;
+        }
+
+        // La X de cada fila: saca ese producto de la lista a modificar (no lo borra ni lo escribe en "EXCEPTO CÓDIGOS").
+        // Angosta y sin relleno para que, con la barra vertical, no haga falta barra horizontal.
+        internal const int AnchoColumnaQuitar = 26;
+
+        private static DataGridViewTextBoxColumn ColumnaQuitarDeLaLista()
+        {
+            var columna = new DataGridViewTextBoxColumn
+            {
+                Name = ColumnaQuitar,
+                HeaderText = "",
+                ToolTipText = "Quitar de la lista",
+                Width = AnchoColumnaQuitar,
+                MinimumWidth = AnchoColumnaQuitar,
+                Resizable = DataGridViewTriState.False,
+                SortMode = DataGridViewColumnSortMode.NotSortable,
+                ReadOnly = true
+            };
+            columna.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            columna.DefaultCellStyle.Padding = Padding.Empty;
+            columna.DefaultCellStyle.ForeColor = Tema.Peligro;
+            columna.DefaultCellStyle.SelectionForeColor = Tema.Peligro;
+            bool hayIconos = Tema.IconosDisponibles;
+            columna.DefaultCellStyle.Font = hayIconos ? Tema.FuenteIconos(8f) : Tema.Fuente(9f, true);
+            columna.DefaultCellStyle.NullValue = hayIconos ? IconoQuitar : "X";   // la celda no tiene dato: se ve la X
+            return columna;
+        }
+
+        private bool EsColumnaQuitar(int indiceColumna)
+        {
+            return indiceColumna >= 0 && indiceColumna < _dgvVistaPrevia.Columns.Count &&
+                   _dgvVistaPrevia.Columns[indiceColumna].Name == ColumnaQuitar;
+        }
+
+        private void GrillaVistaPrevia_CellClick(object sender, DataGridViewCellEventArgs e)
+        {
+            if (e.RowIndex < 0 || !EsColumnaQuitar(e.ColumnIndex)) return;
+            QuitarDeLaLista(e.RowIndex);
         }
 
         private static DataGridViewTextBoxColumn Columna(string propiedad, string titulo, int ancho, string formato)
@@ -250,6 +325,9 @@ namespace TPFinalNivel2_RuizDiaz
             {
                 string faltante;
                 AlcanceAjuste alcance = ArmarAlcance(out faltante);
+                // Otro rubro, marca, marca exceptuada, códigos exceptuados o código de producto: es otra lista,
+                // los quitados a mano (y su "Deshacer") no corresponden más.
+                _exclusiones.SincronizarFiltro(alcance);
                 if (alcance == null)
                 {
                     MostrarFilas(new List<FilaVistaPrevia>(), faltante, false);
@@ -260,7 +338,7 @@ namespace TPFinalNivel2_RuizDiaz
                 _avisoEsError = false;
                 PintarEstado();
 
-                List<FilaVistaPrevia> filas = await Task.Run(() => new AjustePreciosNegocio().VistaPrevia(alcance));
+                List<FilaVistaPrevia> filas = await Task.Run(() => _buscarVistaPrevia(alcance));
                 if (consulta != _consultaVistaPrevia || IsDisposed) return;   // llegó tarde: ya se pidió otra
 
                 MostrarFilas(filas, null, false);
@@ -304,11 +382,12 @@ namespace TPFinalNivel2_RuizDiaz
             decimal valor;
             bool estimar = TryLeerAjuste(out tipo, out valor);
 
-            List<FilaGrilla> filas = _filasVistaPrevia.Select(f =>
+            List<FilaGrilla> filas = _exclusiones.Visibles(_filasVistaPrevia).Select(f =>
             {
                 PreciosAjustados nuevos = estimar ? AjusteDePrecios.Calcular(tipo, valor, f.PrecioCosto, f.Precio) : null;
                 return new FilaGrilla
                 {
+                    Origen = f,
                     Codigo = f.Codigo,
                     Nombre = f.Nombre,
                     Stock = f.Stock,
@@ -327,7 +406,72 @@ namespace TPFinalNivel2_RuizDiaz
                 _dgvVistaPrevia.FirstDisplayedScrollingRowIndex = primera;
 
             _panelVistaPrevia.Titulo = TituloVistaPrevia(filas.Count);
+            _btnDeshacerQuitado.Enabled = _exclusiones.PuedeDeshacer;
             PintarEstado(estimar);
+        }
+
+        // Saca de la lista el producto de esa fila (no lo borra de la base ni lo agrega a "EXCEPTO CÓDIGOS").
+        private void QuitarDeLaLista(int indiceFila)
+        {
+            if (indiceFila < 0 || indiceFila >= _dgvVistaPrevia.RowCount) return;
+            var fila = _dgvVistaPrevia.Rows[indiceFila].DataBoundItem as FilaGrilla;
+            if (fila == null || !_exclusiones.Quitar(fila.Origen)) return;
+
+            PintarVistaPrevia();
+
+            // La que quedó en ese lugar queda elegida: con Supr se puede seguir quitando de a una.
+            if (_dgvVistaPrevia.RowCount > 0 && _dgvVistaPrevia.Focused)
+                ElegirFila(Math.Min(indiceFila, _dgvVistaPrevia.RowCount - 1));
+        }
+
+        // Devuelve a la lista el último producto quitado, en su lugar de siempre, y lo deja a la vista.
+        private void DeshacerQuitado()
+        {
+            FilaVistaPrevia devuelto = _exclusiones.Deshacer();
+            if (devuelto == null) return;
+
+            PintarVistaPrevia();
+
+            for (int i = 0; i < _dgvVistaPrevia.RowCount; i++)
+            {
+                var fila = _dgvVistaPrevia.Rows[i].DataBoundItem as FilaGrilla;
+                if (fila != null && fila.Origen.Id == devuelto.Id)
+                {
+                    ElegirFila(i);
+                    break;
+                }
+            }
+        }
+
+        private void ElegirFila(int indice)
+        {
+            DataGridViewRow fila = _dgvVistaPrevia.Rows[indice];
+            _dgvVistaPrevia.CurrentCell = fila.Cells["colNombre"];
+            fila.Selected = true;
+            int visibles = Math.Max(1, _dgvVistaPrevia.DisplayedRowCount(false));
+            int primera = _dgvVistaPrevia.FirstDisplayedScrollingRowIndex;
+            if (primera >= 0 && (indice < primera || indice >= primera + visibles))
+                _dgvVistaPrevia.FirstDisplayedScrollingRowIndex = Math.Max(0, indice - visibles / 2);
+        }
+
+        // Ctrl+Z (Deshacer) y Supr (quitar la fila elegida) cuando el foco está en el panel de la lista:
+        // en los cuadros de texto de la izquierda Ctrl+Z sigue deshaciendo lo escrito, como siempre.
+        protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+        {
+            if (_panelVistaPrevia != null && _panelVistaPrevia.ContainsFocus)
+            {
+                if (keyData == (Keys.Control | Keys.Z))
+                {
+                    DeshacerQuitado();
+                    return true;
+                }
+                if (keyData == Keys.Delete && _dgvVistaPrevia.Focused && _dgvVistaPrevia.CurrentRow != null)
+                {
+                    QuitarDeLaLista(_dgvVistaPrevia.CurrentRow.Index);
+                    return true;
+                }
+            }
+            return base.ProcessCmdKey(ref msg, keyData);
         }
 
         private void PintarEstado()
@@ -340,10 +484,15 @@ namespace TPFinalNivel2_RuizDiaz
         private void PintarEstado(bool estimando)
         {
             string texto;
+            int quitados = _exclusiones.Cantidad;
             if (_avisoVistaPrevia != null)
                 texto = _avisoVistaPrevia;
             else if (_filasVistaPrevia.Count == 0)
                 texto = "Ningún producto cumple estos filtros: no se cambiaría nada.";
+            else if (quitados > 0 && quitados >= _filasVistaPrevia.Count)
+                texto = "Quitaste todos los productos: no se cambiaría nada.";
+            else if (quitados > 0)
+                texto = (quitados == 1 ? "1 producto quitado" : quitados + " productos quitados") + " de la lista: no se modifican.";
             else if (estimando)
                 texto = "Nuevo costo y nueva venta: estimados con el valor ingresado.";
             else
@@ -376,7 +525,10 @@ namespace TPFinalNivel2_RuizDiaz
         {
             if (e.RowIndex < 0) return;
             var fila = _dgvVistaPrevia.Rows[e.RowIndex].DataBoundItem as FilaGrilla;
-            if (fila != null)
+            if (fila == null) return;
+            if (EsColumnaQuitar(e.ColumnIndex))
+                e.ToolTipText = "Quitar \"" + fila.Nombre + "\" de la lista: no se le cambia el precio.\r\nCtrl+Z o \"Deshacer\" lo devuelve.";
+            else
                 e.ToolTipText = fila.Nombre + "\r\nCódigo: " + (string.IsNullOrEmpty(fila.Codigo) ? "(sin código)" : fila.Codigo);
         }
     }

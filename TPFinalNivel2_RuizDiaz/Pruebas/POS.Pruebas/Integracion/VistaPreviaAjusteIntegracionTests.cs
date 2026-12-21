@@ -100,6 +100,23 @@ namespace POS.Pruebas.Integracion
                     };
                 case "Codigo":
                     return new AlcanceAjuste { Tipo = "CODIGO", Codigo = _codB, Descripcion = "prueba" };
+                // Quitados a mano con la X (por Id): D no tiene código, igual se puede quitar.
+                case "RubroConQuitados":
+                    return new AlcanceAjuste
+                    {
+                        Tipo = "RUBRO", IdSeleccion = _rubro, Descripcion = "prueba",
+                        IdsExcluidos = new HashSet<int> { _a, _d }, ExcluidosDescripcion = new List<string> { _codA, "VP D sin codigo" }
+                    };
+                case "RubroConExcepcionesYQuitados":
+                    var alcance = Alcance("RubroConExcepciones");
+                    alcance.IdsExcluidos = new HashSet<int> { _c };
+                    return alcance;
+                case "MarcaConCodigosYQuitados":
+                    var deMarca = Alcance("MarcaConCodigos");
+                    deMarca.IdsExcluidos = new HashSet<int> { _e };
+                    return deMarca;
+                case "TodosLosRubrosConQuitados":
+                    return new AlcanceAjuste { Tipo = "RUBRO", IdSeleccion = 0, Descripcion = "prueba", IdsExcluidos = new HashSet<int> { _b, _f } };
                 default:
                     throw new ArgumentException(caso);
             }
@@ -193,6 +210,9 @@ namespace POS.Pruebas.Integracion
         [TestCase("RubroConExcepciones", "PORC_VENTA", "12.345")]
         [TestCase("MarcaConCodigos", "CIFRA_COSTOVENTA", "0.005")]
         [TestCase("Codigo", "PORC_COSTO", "-10")]
+        [TestCase("RubroConQuitados", "PORC_COSTOVENTA", "10")]
+        [TestCase("RubroConExcepcionesYQuitados", "CIFRA_VENTA", "3")]
+        [TestCase("MarcaConCodigosYQuitados", "PORC_VENTA", "5")]
         public void Aplicar_ModificaExactamenteLoQueMostroLaVistaPreviaYConLosPreciosEstimados(string caso, string tipo, string valorTexto)
         {
             ExigirHistorial();
@@ -218,6 +238,57 @@ namespace POS.Pruebas.Integracion
                 Assert.That(Escalar<decimal>("SELECT Precio FROM ARTICULOS WHERE Id = @a", P("@a", fila.Id)),
                             Is.EqualTo(estimado.Precio), "Venta estimada de " + fila.Nombre);
             }
+        }
+
+        // ---------- Quitados a mano con la X ----------
+
+        [Test]
+        public void VistaPrevia_RubroConQuitados_NoTraeLosQuitadosAunqueNoTenganCodigo()
+        {
+            Assert.That(Ids(new AjustePreciosNegocio().VistaPrevia(Alcance("RubroConQuitados"))), Is.EqualTo(Esperados(_b, _c, _e)));
+        }
+
+        [Test]
+        public void VistaPrevia_MarcaConCodigosYQuitados_CombinaAmbasExcepciones()
+        {
+            // "EXCEPTO CÓDIGOS" saca A y F; la X saca E: queda D.
+            Assert.That(Ids(new AjustePreciosNegocio().VistaPrevia(Alcance("MarcaConCodigosYQuitados"))), Is.EqualTo(Esperados(_d)));
+        }
+
+        [Test]
+        public void VistaPrevia_TodosLosRubrosConQuitados_SacaSoloEsos()
+        {
+            List<int> ids = Ids(new AjustePreciosNegocio().VistaPrevia(Alcance("TodosLosRubrosConQuitados")));
+
+            Assert.That(ids, Does.Contain(_a).And.Contains(_c).And.Contains(_d).And.Contains(_e));
+            Assert.That(ids, Does.Not.Contain(_b).And.Not.Contains(_f));
+        }
+
+        [Test]
+        public void Aplicar_RubroConQuitados_NoTocaLosQuitadosYLoDejaEnElInforme()
+        {
+            ExigirHistorial();
+            var negocio = new AjustePreciosNegocio();
+
+            int idAjuste = negocio.Aplicar(Alcance("RubroConQuitados"), 10m, "PORC_COSTOVENTA");
+            _ajustes.Add(idAjuste);
+
+            Assert.That(Escalar<decimal>("SELECT Precio FROM ARTICULOS WHERE Id = @a", P("@a", _a)), Is.EqualTo(100m), "A se quitó: no cambia");
+            Assert.That(Escalar<decimal>("SELECT Precio FROM ARTICULOS WHERE Id = @a", P("@a", _d)), Is.EqualTo(99.99m), "D se quitó: no cambia");
+            Assert.That(Escalar<decimal>("SELECT Precio FROM ARTICULOS WHERE Id = @a", P("@a", _e)), Is.EqualTo(13.75m));
+            Assert.That(negocio.UltimoAjuste().Excepciones, Is.EqualTo("Quitados de la lista (2): " + _codA + ", VP D sin codigo"));
+        }
+
+        [Test]
+        public void Aplicar_CodigoConElProductoQuitado_NoCambiaNada()
+        {
+            ExigirHistorial();
+            var alcance = Alcance("Codigo");
+            alcance.IdsExcluidos = new HashSet<int> { _b };
+
+            Assert.That(new AjustePreciosNegocio().VistaPrevia(alcance), Is.Empty);
+            Assert.That(new AjustePreciosNegocio().Aplicar(alcance, 10m, "PORC_VENTA"), Is.EqualTo(0));
+            Assert.That(Escalar<decimal>("SELECT Precio FROM ARTICULOS WHERE Id = @a", P("@a", _b)), Is.EqualTo(33.33m));
         }
 
         [Test]

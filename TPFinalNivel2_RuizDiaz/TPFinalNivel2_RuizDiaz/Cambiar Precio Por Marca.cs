@@ -163,11 +163,24 @@ namespace TPFinalNivel2_RuizDiaz
 
                 // El mismo alcance que usa la lista "Productos a modificar": lo que se ve es lo que se cambia.
                 AlcanceAjuste alcance = ArmarAlcance(out string faltante);
+
+                // Si el filtro cambió y la lista todavía no se actualizó (se estaba escribiendo un código), los quitados
+                // a mano eran de otra lista: se actualiza y se pide revisarla antes de aplicar.
+                if (_exclusiones.SincronizarFiltro(alcance))
+                {
+                    CargarVistaPrevia();
+                    MessageBox.Show("Cambiaste los filtros: la lista \"Productos a modificar\" se actualizó y los productos " +
+                                    "que habías quitado volvieron. Revisala y volvé a aplicar.");
+                    return;
+                }
                 if (alcance == null)
                 {
                     MessageBox.Show(faltante);
                     return;
                 }
+
+                // Lo que se quitó con la X tampoco se modifica (en los tres modos).
+                _exclusiones.AplicarA(alcance);
 
                 var ajustes = new AjustePreciosNegocio();
                 int cantidad = ajustes.VistaPrevia(alcance).Count;
@@ -183,11 +196,14 @@ namespace TPFinalNivel2_RuizDiaz
                     : "a: " + CbxMarca.Text;
                 string detalle = cbxselect.Text + "\r\nValor: " + TxtPorcentajeyocifra.Text.Trim() + "\r\nAplica " + aQuien +
                                  "\r\nArtículos que se modifican: " + cantidad +
+                                 (alcance.IdsExcluidos.Count > 0 ? "\r\nQuitados de la lista (no se modifican): " + alcance.IdsExcluidos.Count : "") +
                                  "\r\n\r\nSe puede deshacer desde \"Último cambio de precios\".\r\n\r\n¿Aplicar los cambios?";
                 if (MessageBox.Show(detalle, "Confirmar cambio de precios", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
                                     MessageBoxDefaultButton.Button2) == DialogResult.No) return;
 
                 int idAjuste = ajustes.Aplicar(alcance, valor, tipo);
+                // Aplicado (o sin nada que aplicar): los quitados a mano eran para este cambio, no para el próximo.
+                _exclusiones.Limpiar();
                 if (idAjuste == 0)
                 {
                     MessageBox.Show("No hay artículos para modificar con esos filtros. No se cambió nada.");

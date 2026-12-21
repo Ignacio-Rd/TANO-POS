@@ -19,6 +19,14 @@ namespace Negocio_
         public string MarcaExcluidaNombre { get; set; }
         public List<string> CodigosExcluidos { get; set; } = new List<string>();
 
+        // Los que el usuario sacó a mano de la lista "Productos a modificar" (con la X). Van por Id, no por código:
+        // así también se puede quitar un artículo sin código. No tocan el "EXCEPTO CÓDIGOS" que escribió el usuario.
+        public HashSet<int> IdsExcluidos { get; set; } = new HashSet<int>();
+        public List<string> ExcluidosDescripcion { get; set; } = new List<string>();   // para el informe (código o nombre)
+
+        // SQL Server acepta hasta 2100 parámetros por consulta: quitar a mano más que esto no tiene sentido.
+        public const int MaximoExcluidosManuales = 2000;
+
         private static readonly char[] SeparadoresDeCodigos = { ',', ';', ' ', '\t', '\r', '\n' };
 
         // Lo que se escribe en "EXCEPTO CÓDIGOS": separa por coma (también punto y coma o espacio),
@@ -174,6 +182,25 @@ namespace Negocio_
                 where.Add("(Codigo IS NULL OR Codigo NOT IN (" + string.Join(", ", nombres) + "))");
             }
 
+            // Los quitados a mano de la lista (en los tres modos: marca, rubro y código).
+            HashSet<int> ids = alcance.IdsExcluidos;
+            if (ids != null && ids.Count > 0)
+            {
+                if (ids.Count > AlcanceAjuste.MaximoExcluidosManuales)
+                    throw new InvalidOperationException("Quitaste demasiados productos de la lista (" + ids.Count +
+                        "). Usá un filtro más chico (otro rubro o marca) o \"EXCEPTO CÓDIGOS\".");
+
+                var nombres = new List<string>();
+                int i = 0;
+                foreach (int id in ids.OrderBy(x => x))
+                {
+                    nombres.Add("@idEx" + i);
+                    parametros.AddWithValue("@idEx" + i, id);
+                    i++;
+                }
+                where.Add("Id NOT IN (" + string.Join(", ", nombres) + ")");
+            }
+
             return where.Count > 0 ? " WHERE " + string.Join(" AND ", where) : "";
         }
 
@@ -206,12 +233,24 @@ namespace Negocio_
             return filas;
         }
 
-        private static string TextoExcepciones(AlcanceAjuste a)
+        // Lo que queda en AJUSTES_PRECIOS.Excepciones (NVARCHAR(500)) y se ve en el informe.
+        internal const int LargoMaximoExcepciones = 500;
+
+        internal static string TextoExcepciones(AlcanceAjuste a)
         {
             var partes = new List<string>();
             if (a.IdMarcaExcluida != 0) partes.Add("Marca: " + a.MarcaExcluidaNombre);
-            if (a.CodigosExcluidos.Count > 0) partes.Add("Códigos: " + string.Join(", ", a.CodigosExcluidos));
-            return partes.Count == 0 ? null : string.Join(" | ", partes);
+            if (a.CodigosExcluidos != null && a.CodigosExcluidos.Count > 0) partes.Add("Códigos: " + string.Join(", ", a.CodigosExcluidos));
+            if (a.IdsExcluidos != null && a.IdsExcluidos.Count > 0)
+            {
+                List<string> quienes = a.ExcluidosDescripcion ?? new List<string>();
+                partes.Add("Quitados de la lista (" + a.IdsExcluidos.Count + ")" +
+                           (quienes.Count > 0 ? ": " + string.Join(", ", quienes) : ""));
+            }
+            if (partes.Count == 0) return null;
+
+            string texto = string.Join(" | ", partes);
+            return texto.Length <= LargoMaximoExcepciones ? texto : texto.Substring(0, LargoMaximoExcepciones - 1) + "…";
         }
 
         // El último cambio masivo registrado (esté o no revertido), o null si nunca hubo.
